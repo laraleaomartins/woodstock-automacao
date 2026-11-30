@@ -818,6 +818,8 @@ function fichaEmTextoDoServidor(prog) {
 
 /** Nome de pasta que o Windows aceita: sem / \ : * ? " < > | e sem ponto no fim. */
 function nomeDePasta(texto) {
+  // O @ entra inteiro, arroba incluída: é assim que ele é escrito e procurado, e
+  // tirar a arroba faria a pasta não parecer um perfil.
   var limpo = String(texto || '').replace(/[\/\\:*?"<>|\u0000-\u001f]+/g, ' ')
     .replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 80);
   return limpo || 'sem nome';
@@ -868,9 +870,14 @@ function painelExportarTudo(chave, de, ate) {
   var atual = { blobs: [], bytes: 0 };
 
   progs.forEach(function (prog) {
-    // A mesma banda inscrita duas vezes não pode cair na mesma pasta: uma apagaria
-    // as fotos da outra dentro do zip.
-    var base = nomeDePasta(prog.Banda);
+    // A pasta leva o @ DA BANDA, não o nome dela. Quem recebe o zip vai fazer a
+    // arte e postar: é pelo @ que se marca a banda, se confere o perfil e se
+    // acha a pasta depois. Nome de banda tem acento, espaço e símbolo, e duas
+    // bandas podem se chamar quase igual — o @ é único e já vem normalizado.
+    //
+    // Sem @ cai no nome, porque pasta precisa de nome: o campo é obrigatório na
+    // inscrição, mas as bandas que entraram antes disso podem não ter.
+    var base = nomeDePasta(prog.InstagramBanda || prog.Banda);
     var pasta = base;
     var n = 2;
     while (usados[pasta.toLowerCase()]) pasta = base + ' (' + (n++) + ')';

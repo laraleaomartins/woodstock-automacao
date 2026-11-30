@@ -1253,11 +1253,15 @@ teste('Excluir uma inscrição tira a linha e manda a pasta para a lixeira', (ct
   conferir(!!log && log.Detalhe.includes('Toka Rock'), 'o histórico diz quem foi excluído');
 });
 
-teste('Exportar tudo: um zip com uma pasta por banda, fotos, logo e dados.txt', (ctx, estado) => {
-  const a = ctx.receberInscricao(inscricaoFalsa({ banda: 'AC/DC Cover', couvert: '20', tributo: 'AC/DC' }));
-  const b = ctx.receberInscricao(inscricaoFalsa({ banda: 'Repetida' }));
-  const c = ctx.receberInscricao(inscricaoFalsa({ banda: 'Repetida' }));
-  const d = ctx.receberInscricao(inscricaoFalsa({ banda: 'Desistiu' }));
+teste('Exportar tudo: um zip com uma pasta por @, fotos, logo e dados.txt', (ctx, estado) => {
+  // A pasta leva o @, e não o nome: quem recebe o zip vai fazer a arte e postar, e
+  // é pelo @ que se marca a banda e se confere o perfil. Nome tem acento, espaço e
+  // símbolo, e duas bandas podem se chamar quase igual.
+  const a = ctx.receberInscricao(inscricaoFalsa({ banda: 'AC/DC Cover', instagram: '@acdccover',
+    couvert: '20', tributo: 'AC/DC' }));
+  const b = ctx.receberInscricao(inscricaoFalsa({ banda: 'Repetida', instagram: '@repetida' }));
+  const c = ctx.receberInscricao(inscricaoFalsa({ banda: 'Repetida', instagram: '@repetida' }));
+  const d = ctx.receberInscricao(inscricaoFalsa({ banda: 'Desistiu', instagram: '@desistiu' }));
   ctx.cancelarProgramacao(d.id);
   conferir([a, b, c].every((r) => r.ok), 'as inscrições de partida foram aceitas');
 
@@ -1270,12 +1274,12 @@ teste('Exportar tudo: um zip com uma pasta por banda, fotos, logo e dados.txt', 
   conferir(!!zip, 'o zip ficou salvo no Drive');
   const nomes = (zip && zip.entradas || []).map((e) => e.nome);
   const pastas = [...new Set(nomes.map((n) => n.split('/')[0]))].sort();
-  conferir(pastas.join('|') === 'AC DC Cover|Repetida|Repetida (2)',
-    'uma pasta por banda, com o nome dela: ' + pastas.join(' | '));
-  conferir(nomes.includes('AC DC Cover/dados.txt'), 'cada pasta tem o dados.txt');
-  conferir(nomes.some((n) => /^AC DC Cover\/foto1\./.test(n)) && nomes.some((n) => /^AC DC Cover\/logo\./.test(n)),
+  conferir(pastas.join('|') === '@acdccover|@repetida|@repetida (2)',
+    'uma pasta por @, e a mesma banda duas vezes não cai na mesma pasta: ' + pastas.join(' | '));
+  conferir(nomes.includes('@acdccover/dados.txt'), 'cada pasta tem o dados.txt');
+  conferir(nomes.some((n) => /^@acdccover\/foto1\./.test(n)) && nomes.some((n) => /^@acdccover\/logo\./.test(n)),
     'e as fotos e a logo');
-  const txt = (zip.entradas.find((e) => e.nome === 'AC DC Cover/dados.txt') || {}).texto || '';
+  const txt = (zip.entradas.find((e) => e.nome === '@acdccover/dados.txt') || {}).texto || '';
   conferir(txt.includes('Banda: AC/DC Cover') && txt.includes('Couvert: R$ 20') &&
     txt.includes('Tributo a: AC/DC') && txt.includes('Telefone:') && txt.includes('Inscrita em:'),
     'o dados.txt traz tudo o que a banda preencheu');
@@ -1289,7 +1293,8 @@ teste('Exportar tudo: um zip com uma pasta por banda, fotos, logo e dados.txt', 
 teste('O zip pode ser só das bandas inscritas num período, do dia tal até dia tal', (ctx, estado) => {
   const chave = 'chave-de-teste';
   const nomes = ['Antiga', 'Do Meio', 'Recente'];
-  const ids = nomes.map((banda) => ctx.receberInscricao(inscricaoFalsa({ banda })).id);
+  const ids = nomes.map((banda) => ctx.receberInscricao(inscricaoFalsa({ banda,
+    instagram: '@' + banda.toLowerCase().replace(/ /g, '') })).id);
   // Inscritas há 30, 10 e 0 dias. A do meio foi às 23h — tem de contar no dia dela.
   const quando = [emDias(-30), emDias(-10), new Date()];
   quando[1].setHours(23, 0, 0, 0);
@@ -1301,14 +1306,14 @@ teste('O zip pode ser só das bandas inscritas num período, do dia tal até dia
   };
 
   const meio = ctx.painelExportarTudo(chave, iso(emDias(-15)), iso(emDias(-10)));
-  conferir(meio.bandas === 1 && bandasDoZip(meio) === 'Do Meio',
+  conferir(meio.bandas === 1 && bandasDoZip(meio) === '@domeio',
     'de 15 a 10 dias atrás: só a do meio, inscrita às 23h do último dia (' + bandasDoZip(meio) + ')');
   conferir(/inscritas_.+_a_.+\.zip$/.test(meio.partes[0].nome), 'o período vai no nome do arquivo: ' + meio.partes[0].nome);
 
   const desde = ctx.painelExportarTudo(chave, iso(emDias(-12)), '');
-  conferir(bandasDoZip(desde) === 'Do Meio, Recente', 'só a data inicial: daquele dia em diante');
+  conferir(bandasDoZip(desde) === '@domeio, @recente', 'só a data inicial: daquele dia em diante');
   const ateLa = ctx.painelExportarTudo(chave, '', iso(emDias(-20)));
-  conferir(bandasDoZip(ateLa) === 'Antiga', 'só a data final: até aquele dia');
+  conferir(bandasDoZip(ateLa) === '@antiga', 'só a data final: até aquele dia');
   conferir(ctx.painelExportarTudo(chave).bandas === 3, 'sem datas: todas');
 
   const vazio = ctx.painelExportarTudo(chave, iso(emDias(-5)), iso(emDias(-3)));
