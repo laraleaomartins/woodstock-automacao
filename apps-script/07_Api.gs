@@ -160,6 +160,18 @@ function chaveValida(chave) {
 
 /** Entrega para o GitHub o que precisa virar arte, e marca como "em produção". */
 function jobsDeArtes(limite) {
+  // A SEGUNDA TRAVA, na porta por onde a oficina pede trabalho.
+  //
+  // A primeira, em cutucarGithub, impede o sistema de ACORDAR a oficina. Esta
+  // impede a oficina de receber trabalho mesmo quando ela acorda por outro
+  // caminho — alguém apertando o botão no GitHub, um agendamento esquecido, uma
+  // execução que ficou na fila. Sem trabalho para pegar, ela roda e não faz nada.
+  //
+  // Duas travas para a mesma coisa é de propósito: a primeira vez que este motor
+  // foi desligado, UMA trava não bastou, e o sistema produziu arte por 17 dias
+  // achando que estava parado.
+  if (!MOTOR_DE_ARTES_LIGADO) return [];
+
   return comTrava('jobsDeArtes', function () {
     var saida = [];
     var pendentes = linhas(ABA.PROGRAMACOES).filter(function (p) {

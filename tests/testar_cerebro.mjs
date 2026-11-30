@@ -1111,6 +1111,35 @@ teste('Limpar a base exige a palavra exata, e preserva a configuração', (ctx, 
     'e o histórico recomeça dizendo que a base foi limpa');
 });
 
+teste('Com o motor desligado, NENHUM caminho chama a oficina', (ctx, estado) => {
+  // O defeito que isto guarda custou 17 dias de produção silenciosa. Em 12/11/2026
+  // o motor foi "desligado" travando as rotinas de relógio, mas cutucarGithub ficou
+  // livre — e ela é chamada de seis lugares, entre eles a criação de CADA inscrição.
+  // O sistema continuou gerando arte para toda banda nova, com a chave dizendo que
+  // estava parado. Agora a trava está na própria função, e na porta onde a oficina
+  // pede trabalho.
+  ctx.MOTOR_DE_ARTES_LIGADO = false;
+  try {
+    estado.props.GITHUB_TOKEN = 'token-de-teste';
+    estado.props.GITHUB_REPO = 'dona/repo';
+    const antes = estado.chamadasExternas.length;
+
+    const r = ctx.receberInscricao(inscricaoFalsa());
+    conferir(r.ok === true, 'a inscrição é aceita normalmente');
+    conferir(estado.chamadasExternas.length === antes,
+      'e NÃO chamou a oficina (' + (estado.chamadasExternas.length - antes) + ' chamada(s))');
+
+    conferir(ctx.jobsDeArtes(3).length === 0,
+      'a oficina não recebe trabalho nem quando pergunta');
+
+    // A rotina de relógio também, que já estava travada antes.
+    ctx.rotinaArtes();
+    conferir(estado.chamadasExternas.length === antes, 'nem a rotina de 15 minutos chama');
+  } finally {
+    ctx.MOTOR_DE_ARTES_LIGADO = true;
+  }
+});
+
 teste('No sistema de verdade, o motor de artes vem DESLIGADO', () => {
   // As outras baterias ligam o motor de propósito, para provar que ele continua
   // funcionando e poder ser religado um dia. Este teste confere a outra metade: que

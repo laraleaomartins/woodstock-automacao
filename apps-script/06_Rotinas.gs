@@ -52,6 +52,18 @@ function rotinaArtes() {
  * É opcional: sem o token configurado, o GitHub descobre sozinho no próximo ciclo.
  */
 function cutucarGithub() {
+  // A TRAVA FICA AQUI, e não em cada um que chama.
+  //
+  // Da primeira vez que o motor foi desligado, em 12/11/2026, eu travei as rotinas
+  // que rodam por relógio e esqueci desta função — que é chamada de SEIS lugares,
+  // entre eles a criação de cada inscrição. O motor nunca parou: continuou
+  // produzindo arte por 17 dias, a cada banda nova, enquanto a chave dizia que
+  // estava desligado.
+  //
+  // Travar quem chama seria repetir a mesma condição seis vezes e esquecer a
+  // sétima. Travando aqui, qualquer caminho novo que apareça já nasce parado.
+  if (!MOTOR_DE_ARTES_LIGADO) return;
+
   var token = segredo('GITHUB_TOKEN');
   var repo = segredo('GITHUB_REPO');
   if (!token || !repo) return;
