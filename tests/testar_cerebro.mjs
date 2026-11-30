@@ -1139,6 +1139,197 @@ teste('A página de inscrição é pública e não vaza o painel', (ctx) => {
   conferir(!!painel, 'e o painel sem chave devolve a tela de acesso negado');
 });
 
+teste('Cada dado da ficha pode ser corrigido pelo painel, um de cada vez', (ctx) => {
+  const r = ctx.receberInscricao(inscricaoFalsa({ couvert: 'R$ 25', colabs: ['@antigo'] }));
+  conferir(r.ok === true, 'a inscrição de partida foi aceita');
+  const chave = 'chave-de-teste';
+  const editar = (campo, valor) => ctx.painelEditarCampo(chave, r.id, campo, valor);
+  const prog = () => ctx.acharProgramacao(r.id);
+  const recebidos = () => JSON.parse(prog().Artes).recebidos;
+
+  // As colunas da planilha.
+  conferir(editar('banda', '  Nome Novo  ') === 'Nome Novo', 'o nome é gravado sem espaços nas pontas');
+  conferir(prog().Banda === 'Nome Novo', 'e vai para a coluna Banda');
+  conferir(editar('telefone', '(62) 98888-7777') === '(62) 98888-7777' &&
+    prog().Telefone === '(62) 98888-7777', 'o telefone é trocado');
+  conferir(editar('instagram', 'https://instagram.com/perfilnovo/') === '@perfilnovo',
+    'o Instagram passa pela mesma limpeza da inscrição: link vira @perfil');
+  const data = iso(emDias(30));
+  editar('data', data);
+  const dia = ['DOMINGO', 'SEGUNDA-FEIRA', 'TERÇA-FEIRA', 'QUARTA-FEIRA', 'QUINTA-FEIRA',
+    'SEXTA-FEIRA', 'SÁBADO'][emDias(30).getDay()];
+  conferir(prog().DataShow === data, 'a data do show é trocada');
+  conferir(prog().DiaSemana === dia, 'e o dia da semana acompanha: ' + prog().DiaSemana);
+  conferir(editar('hora', '21:30') === '21:30' && prog().HoraShow === '21:30', 'a hora é trocada');
+  conferir(editar('hora', '9h') === '09:00', '"9h" vira 09:00');
+
+  // Os que moram dentro do registro dos arquivos recebidos.
+  const fotosAntes = JSON.stringify(recebidos().fotos);
+  conferir(editar('couvert', 'R$ 30,00') === '30' && recebidos().couvert === '30',
+    'o couvert passa pela mesma limpeza: "R$ 30,00" vira "30"');
+  conferir(editar('tributo', 'Legião Urbana') === 'Legião Urbana' &&
+    recebidos().tributo === 'Legião Urbana', 'o tributo é trocado');
+  conferir(editar('colab', 'novo') === '@novo' && recebidos().colabs.join() === '@novo',
+    'a colab é trocada, com arroba');
+  conferir(JSON.stringify(recebidos().fotos) === fotosAntes,
+    'e editar esses três não mexe nas fotos guardadas no mesmo registro');
+  conferir(editar('couvert', '') === '' && recebidos().couvert === '',
+    'couvert em branco vale: entrada franca');
+  conferir(editar('colab', '') === '' && recebidos().colabs.length === 0, 'colab em branco tira a colab');
+
+  // O painel mostra o que foi gravado.
+  const noPainel = ctx.painelCarregar(chave).programacoes.filter((p) => p.id === r.id)[0];
+  conferir(noPainel.banda === 'Nome Novo' && noPainel.horaShow === '09:00' &&
+    noPainel.tributo === 'Legião Urbana', 'e o painel, recarregado, mostra os dados novos');
+
+  // O que é recusado, e sem gravar nada.
+  const recusa = (campo, valor) => {
+    try { editar(campo, valor); return ''; } catch (e) { return e.message; }
+  };
+  conferir(/branco/.test(recusa('banda', '   ')) && prog().Banda === 'Nome Novo',
+    'nome em branco é recusado, e o nome continua o mesmo');
+  conferir(/incompleto/.test(recusa('telefone', '1234')), 'telefone sem DDD é recusado');
+  conferir(/Hora/.test(recusa('hora', '25:00')) && prog().HoraShow === '09:00',
+    'hora impossível é recusada, em vez de virar 20:00 em silêncio');
+  conferir(/Couvert/.test(recusa('couvert', 'grátis')), 'couvert ilegível é recusado');
+  conferir(/não pode ser editado/.test(recusa('Situacao', 'CANCELADA')) &&
+    prog().Situacao !== 'CANCELADA', 'um nome de campo fora da lista não grava nada');
+  let barrou = false;
+  try { ctx.painelEditarCampo('chave-errada', r.id, 'banda', 'Invasor'); } catch (e) { barrou = true; }
+  conferir(barrou && prog().Banda === 'Nome Novo', 'sem a chave certa, nada é gravado');
+
+  conferir(ctx.linhas('LOGS').some((l) => l.Evento === 'CAMPO_EDITADO'),
+    'cada correção fica no histórico');
+});
+
+teste('O relatório separa as bandas pela data de INSCRIÇÃO, não pela do show', (ctx) => {
+  // O defeito: o recorte era pela data do show. Em novembro de 2026, nove bandas se
+  // inscreveram mas só duas tinham show em novembro, e o semanal saía vazio.
+  const a = ctx.receberInscricao(inscricaoFalsa({ banda: 'Show Longe', data: iso(emDias(60)) }));
+  const b = ctx.receberInscricao(inscricaoFalsa({ banda: 'Show Perto', data: iso(emDias(3)) }));
+  const c = ctx.receberInscricao(inscricaoFalsa({ banda: 'Cancelada', data: iso(emDias(4)) }));
+  ctx.cancelarProgramacao(c.id);
+  const progs = ctx.linhas('PROGRAMACOES');
+  // A primeira inscrição foi recebida há 40 dias, fora do período.
+  const velha = progs.find((p) => p.ID === b.id);
+  ctx.gravarCampos('PROGRAMACOES', velha._linha, { RecebidoEm: emDias(-40) });
+
+  const de = emDias(-1);
+  const ate = emDias(1); ate.setHours(23, 59, 59, 999);
+  const doPeriodo = ctx.inscricoesDoPeriodo(ctx.linhas('PROGRAMACOES'), de, ate).map((p) => p.Banda);
+  conferir(doPeriodo.includes('Show Longe'),
+    'entra a banda inscrita hoje, mesmo com show daqui a dois meses');
+  conferir(!doPeriodo.includes('Show Perto'),
+    'não entra a inscrita há 40 dias, mesmo com show daqui a 3 dias');
+  conferir(!doPeriodo.includes('Cancelada'), 'inscrição cancelada não entra');
+
+  const fonte = FONTE('10_Painel.gs');
+  conferir(fonte.includes('var progs = inscricoesDoPeriodo(linhas(ABA.PROGRAMACOES), de, ate);'),
+    'e é esse o recorte que o relatório usa');
+});
+
+teste('Excluir uma inscrição tira a linha e manda a pasta para a lixeira', (ctx, estado) => {
+  const fica = ctx.receberInscricao(inscricaoFalsa({ banda: 'Fica' }));
+  const sai = ctx.receberInscricao(inscricaoFalsa({ banda: 'Toka Rock' }));
+  const pastaId = ctx.acharProgramacao(sai.id).PastaId;
+  const chave = 'chave-de-teste';
+
+  let recusou = false;
+  try { ctx.painelExcluirInscricao(chave, sai.id, 'sim'); } catch (e) { recusou = true; }
+  conferir(recusou && !!ctx.acharProgramacao(sai.id), 'sem a palavra EXCLUIR, nada é apagado');
+  let barrou = false;
+  try { ctx.painelExcluirInscricao('errada', sai.id, 'EXCLUIR'); } catch (e) { barrou = true; }
+  conferir(barrou && !!ctx.acharProgramacao(sai.id), 'sem a chave certa, nada é apagado');
+
+  ctx.painelExcluirInscricao(chave, sai.id, 'EXCLUIR');
+  conferir(!ctx.acharProgramacao(sai.id), 'a inscrição sumiu da planilha');
+  conferir(!!ctx.acharProgramacao(fica.id) && ctx.acharProgramacao(fica.id).Banda === 'Fica',
+    'e a outra banda continua lá, intacta');
+  conferir(estado.pastas[pastaId] && estado.pastas[pastaId].lixo === true,
+    'a pasta com as fotos foi para a lixeira (recuperável), não apagada');
+  conferir(!ctx.painelCarregar(chave).programacoes.some((p) => p.id === sai.id),
+    'e o painel não mostra mais a inscrição');
+  const log = ctx.linhas('LOGS').find((l) => l.Evento === 'INSCRICAO_EXCLUIDA');
+  conferir(!!log && log.Detalhe.includes('Toka Rock'), 'o histórico diz quem foi excluído');
+});
+
+teste('Exportar tudo: um zip com uma pasta por banda, fotos, logo e dados.txt', (ctx, estado) => {
+  const a = ctx.receberInscricao(inscricaoFalsa({ banda: 'AC/DC Cover', couvert: '20', tributo: 'AC/DC' }));
+  const b = ctx.receberInscricao(inscricaoFalsa({ banda: 'Repetida' }));
+  const c = ctx.receberInscricao(inscricaoFalsa({ banda: 'Repetida' }));
+  const d = ctx.receberInscricao(inscricaoFalsa({ banda: 'Desistiu' }));
+  ctx.cancelarProgramacao(d.id);
+  conferir([a, b, c].every((r) => r.ok), 'as inscrições de partida foram aceitas');
+
+  const r = ctx.painelExportarTudo('chave-de-teste');
+  conferir(r.bandas === 3, `exportou as 3 bandas ativas (exportou ${r.bandas}); a cancelada fica de fora`);
+  conferir(r.partes.length === 1 && /\.zip$/.test(r.partes[0].nome), 'num zip só');
+  conferir(/export=download/.test(r.partes[0].url), 'e o painel recebe o link para baixar');
+
+  const zip = Object.values(estado.arquivos).find((f) => f.nome === r.partes[0].nome && !f.lixo);
+  conferir(!!zip, 'o zip ficou salvo no Drive');
+  const nomes = (zip && zip.entradas || []).map((e) => e.nome);
+  const pastas = [...new Set(nomes.map((n) => n.split('/')[0]))].sort();
+  conferir(pastas.join('|') === 'AC DC Cover|Repetida|Repetida (2)',
+    'uma pasta por banda, com o nome dela: ' + pastas.join(' | '));
+  conferir(nomes.includes('AC DC Cover/dados.txt'), 'cada pasta tem o dados.txt');
+  conferir(nomes.some((n) => /^AC DC Cover\/foto1\./.test(n)) && nomes.some((n) => /^AC DC Cover\/logo\./.test(n)),
+    'e as fotos e a logo');
+  const txt = (zip.entradas.find((e) => e.nome === 'AC DC Cover/dados.txt') || {}).texto || '';
+  conferir(txt.includes('Banda: AC/DC Cover') && txt.includes('Couvert: R$ 20') &&
+    txt.includes('Tributo a: AC/DC') && txt.includes('Telefone:') && txt.includes('Inscrita em:'),
+    'o dados.txt traz tudo o que a banda preencheu');
+
+  // Exportar de novo não acumula: o zip anterior vai para a lixeira.
+  ctx.painelExportarTudo('chave-de-teste');
+  const vivos = Object.values(estado.arquivos).filter((f) => /^woodstock_bandas_/.test(f.nome) && !f.lixo);
+  conferir(vivos.length === 1, `só a exportação mais nova fica na pasta (ficaram ${vivos.length})`);
+});
+
+teste('O zip pode ser só das bandas inscritas num período, do dia tal até dia tal', (ctx, estado) => {
+  const chave = 'chave-de-teste';
+  const nomes = ['Antiga', 'Do Meio', 'Recente'];
+  const ids = nomes.map((banda) => ctx.receberInscricao(inscricaoFalsa({ banda })).id);
+  // Inscritas há 30, 10 e 0 dias. A do meio foi às 23h — tem de contar no dia dela.
+  const quando = [emDias(-30), emDias(-10), new Date()];
+  quando[1].setHours(23, 0, 0, 0);
+  ids.forEach((id, i) => ctx.gravarCampos('PROGRAMACOES', ctx.acharProgramacao(id)._linha,
+    { RecebidoEm: quando[i] }));
+  const bandasDoZip = (r) => {
+    const zip = Object.values(estado.arquivos).find((f) => f.nome === r.partes[0].nome && !f.lixo);
+    return [...new Set(zip.entradas.map((e) => e.nome.split('/')[0]))].sort().join(', ');
+  };
+
+  const meio = ctx.painelExportarTudo(chave, iso(emDias(-15)), iso(emDias(-10)));
+  conferir(meio.bandas === 1 && bandasDoZip(meio) === 'Do Meio',
+    'de 15 a 10 dias atrás: só a do meio, inscrita às 23h do último dia (' + bandasDoZip(meio) + ')');
+  conferir(/inscritas_.+_a_.+\.zip$/.test(meio.partes[0].nome), 'o período vai no nome do arquivo: ' + meio.partes[0].nome);
+
+  const desde = ctx.painelExportarTudo(chave, iso(emDias(-12)), '');
+  conferir(bandasDoZip(desde) === 'Do Meio, Recente', 'só a data inicial: daquele dia em diante');
+  const ateLa = ctx.painelExportarTudo(chave, '', iso(emDias(-20)));
+  conferir(bandasDoZip(ateLa) === 'Antiga', 'só a data final: até aquele dia');
+  conferir(ctx.painelExportarTudo(chave).bandas === 3, 'sem datas: todas');
+
+  const vazio = ctx.painelExportarTudo(chave, iso(emDias(-5)), iso(emDias(-3)));
+  conferir(vazio.bandas === 0 && vazio.partes.length === 0, 'período sem inscrição não gera zip vazio');
+  let recusou = '';
+  try { ctx.painelExportarTudo(chave, iso(emDias(-1)), iso(emDias(-9))); } catch (e) { recusou = e.message; }
+  conferir(/depois da final/.test(recusou), 'data inicial depois da final é recusada com explicação');
+});
+
+teste('O código das telas abre sem erro de digitação', () => {
+  // Um erro de sintaxe no script do painel deixa a tela parada em 'carregando…',
+  // e nenhum teste do servidor percebe. Aconteceu numa quebra de linha que entrou
+  // crua no meio de um texto.
+  for (const arquivo of ['Painel.html', 'Inscricao.html']) {
+    const scripts = [...FONTE(arquivo).matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+    let erro = '';
+    try { scripts.forEach((js) => new Function(js)); } catch (e) { erro = e.message; }
+    conferir(scripts.length > 0 && !erro, arquivo + (erro ? ': ' + erro : ' sem erro de sintaxe'));
+  }
+});
+
 // ---------------------------------------------------------------- execução
 
 console.log('\nTESTES DO CÉREBRO DA AUTOMAÇÃO WOODSTOCK');

@@ -99,6 +99,13 @@ export function criarAmbiente() {
     return {
       getId: () => id,
       getName: () => p.nome,
+      setTrashed(v) { p.lixo = v; return this; },
+      // Só os arquivos fora da lixeira, como no Drive de verdade.
+      getFiles() {
+        const ids = Object.values(p.arquivos).filter((f) => estado.arquivos[f] && !estado.arquivos[f].lixo);
+        let i = 0;
+        return { hasNext: () => i < ids.length, next: () => arquivo(ids[i++]) };
+      },
       createFolder(n) {
         const fid = novoId('pasta-');
         p.filhas[n] = fid;
@@ -115,7 +122,9 @@ export function criarAmbiente() {
         const fid = novoId('arq-');
         estado.arquivos[fid] = {
           id: fid, nome: nomeArq, tipo: tipo || 'application/octet-stream',
-          conteudo: typeof conteudo === 'string' ? conteudo : '(binário)', pasta: id
+          conteudo: typeof conteudo === 'string' ? conteudo : '(binário)', pasta: id,
+          // Um zip guardado leva junto a lista do que tem dentro, para o teste conferir.
+          entradas: typeof nomeOuBlob === 'string' ? null : (nomeOuBlob._entradas || null)
         };
         p.arquivos[nomeArq] = fid;
         return arquivo(fid);
@@ -136,18 +145,24 @@ export function criarAmbiente() {
       getName: () => a.nome,
       getMimeType: () => a.tipo,
       setTrashed(v) { a.lixo = v; return this; },
+      getDownloadUrl: () => 'https://drive.google.com/uc?id=' + id + '&export=download',
       makeCopy(nome, destino) {
         const fid = novoId('arq-');
         estado.arquivos[fid] = { ...a, id: fid, nome, pasta: destino.getId() };
         estado.pastas[destino.getId()].arquivos[nome] = fid;
         return arquivo(fid);
       },
-      getBlob: () => ({
-        getBytes: () => Buffer.from(String(a.conteudo)),
-        getContentType: () => a.tipo,
-        setName(n) { a.nome = n; return this; },
-        getName: () => a.nome
-      })
+      // Uma cópia, como no Apps Script: renomear o blob não renomeia o arquivo.
+      getBlob: () => {
+        let n = a.nome;
+        return {
+          getBytes: () => Buffer.from(String(a.conteudo)),
+          getContentType: () => a.tipo,
+          getDataAsString: () => String(a.conteudo),
+          setName(x) { n = x; return this; },
+          getName: () => n
+        };
+      }
     };
   }
 
@@ -219,10 +234,22 @@ export function criarAmbiente() {
       getUuid: () => 'uuid-' + (proximoId++),
       base64Encode: (b) => Buffer.from(b).toString('base64'),
       base64Decode: (s) => Buffer.from(String(s), 'base64'),
+      // O zip de mentira guarda os nomes e o conteúdo do que entrou, para o teste
+      // poder abrir e conferir a estrutura de pastas.
+      zip: (blobs, nome) => ({
+        _entradas: blobs.map((b) => ({
+          nome: b.getName(),
+          texto: b.getDataAsString ? b.getDataAsString() : String(b.getBytes())
+        })),
+        getName: () => nome,
+        getBytes: () => Buffer.from('zip'),
+        getContentType: () => 'application/zip'
+      }),
       newBlob: (bytes, tipo, nome) => {
         let n = nome;
         return {
-          getBytes: () => bytes,
+          getDataAsString: () => String(bytes),
+          getBytes: () => (typeof bytes === 'string' ? Buffer.from(bytes) : bytes),
           getContentType: () => tipo,
           getName: () => n,
           setName(x) { n = x; return this; }

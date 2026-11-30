@@ -184,10 +184,9 @@ var LARGURA_MINIATURA = 220;
  * O período que cada relatório cobre, em datas de calendário.
  *
  * São a semana, o mês e o trimestre CORRENTES, inteiros — do primeiro ao último
- * dia —, e não "os últimos sete dias". A diferença não é detalhe: a agenda de uma
- * casa de show é feita para a frente. Contando para trás a partir de hoje, um
- * relatório tirado dia 10 não encontra nenhum show marcado para o dia 15, e sai
- * vazio mesmo com a agenda cheia — foi exatamente o que aconteceu.
+ * dia —, e não "os últimos sete dias": é o recorte que se compara de um mês com o
+ * outro. O que cai dentro dele é decidido pela DATA DE INSCRIÇÃO (ver
+ * painelRelatorio).
  */
 function periodoDoRelatorio(nome) {
   var hoje = new Date();
@@ -223,8 +222,13 @@ function periodoDoRelatorio(nome) {
  * Monta o relatório do período em PDF, com as artes em miniatura e o que aconteceu
  * com cada publicação.
  *
- * O recorte é pela data do show, não pela data da publicação: é assim que a casa
- * pensa a agenda, e é o que permite comparar um mês com o outro.
+ * O recorte é pela DATA DE INSCRIÇÃO — o dia em que a banda mandou o formulário —,
+ * e não pela data do show. Era pela data do show, e o relatório saía vazio ou
+ * quase: em novembro de 2026, nove bandas se inscreveram, mas só duas tinham show
+ * em novembro; o semanal de 16 a 22/11 não achava nenhuma, porque nenhum show caía
+ * naquela semana. Um painel de coleta presta contas do que COLETOU no período.
+ *
+ * Inscrição cancelada não entra: ela não é mais uma banda que vai tocar.
  */
 function painelRelatorio(chave, periodo) {
   exigirChave(chave);
@@ -234,12 +238,7 @@ function painelRelatorio(chave, periodo) {
   var de = faixa.de;
   var ate = faixa.ate;
 
-  var progs = linhas(ABA.PROGRAMACOES).filter(function (p) {
-    var d = paraData(p.DataShow);
-    return d && !isNaN(d.getTime()) && d >= de && d <= ate;
-  }).sort(function (a, b) {
-    return paraData(b.DataShow).getTime() - paraData(a.DataShow).getTime();
-  });
+  var progs = inscricoesDoPeriodo(linhas(ABA.PROGRAMACOES), de, ate);
 
   // As fotos de todas as bandas numa passada só, antes de montar as páginas.
   previasDoRelatorio(progs);
@@ -257,6 +256,20 @@ function painelRelatorio(chave, periodo) {
     shows: progs.length,
     kb: Math.round(pdf.getBytes().length / 1024)
   };
+}
+
+/**
+ * As inscrições recebidas entre `de` e `ate`, da mais nova para a mais antiga — a
+ * mesma ordem do painel. Separada para poder ser testada sem montar o PDF.
+ */
+function inscricoesDoPeriodo(progs, de, ate) {
+  return progs.filter(function (p) {
+    if (String(p.Situacao) === 'CANCELADA' || !p.RecebidoEm) return false;
+    var d = new Date(p.RecebidoEm);
+    return !isNaN(d.getTime()) && d >= de && d <= ate;
+  }).sort(function (a, b) {
+    return new Date(b.RecebidoEm).getTime() - new Date(a.RecebidoEm).getTime();
+  });
 }
 
 /**
@@ -339,18 +352,19 @@ function montarHtmlDoRelatorio(faixa, de, ate, progs) {
   if (!progs.length) {
     return folhaInteira(capa +
       '<section class="folha"><h2>Nenhuma inscrição neste período</h2>' +
-      '<p class="nota">Nenhuma banda se inscreveu para um show entre ' +
+      '<p class="nota">Nenhuma banda se inscreveu entre ' +
       fmt(de, 'dd/MM/yyyy') + ' e ' + fmt(ate, 'dd/MM/yyyy') + '.</p>' +
       rodape(ate) + '</section>');
   }
 
   var resumo =
     '<section class="folha"><h2>As bandas do período</h2>' +
-    '<table><thead><tr><th>Show</th><th>Banda</th><th>Instagram</th>' +
+    '<table><thead><tr><th>Inscrita em</th><th>Show</th><th>Banda</th><th>Instagram</th>' +
     '<th>Telefone</th><th>Couvert</th><th>Fotos</th></tr></thead><tbody>' +
     progs.map(function (p) {
       var r = recebidosDe(p);
       return '<tr>' +
+        '<td class="nowrap">' + fmt(new Date(p.RecebidoEm), 'dd/MM') + '</td>' +
         '<td class="nowrap">' + fmt(paraData(p.DataShow), 'dd/MM') + ' · ' +
           horaTexto(p.HoraShow) + '</td>' +
         '<td><b>' + esc(p.Banda) + '</b></td>' +
@@ -643,6 +657,283 @@ function painelRecalcular(chave, id) { exigirChave(chave); return recalcularProg
 function painelAlterarShow(chave, id, data, hora) {
   exigirChave(chave);
   return alterarShow(id, data, hora);
+}
+
+/**
+ * Corrige UM dado da ficha da banda, pelo botão "editar" ao lado dele no painel.
+ *
+ * Cada campo passa pela MESMA limpeza da tela de inscrição: o couvert escrito
+ * "R$ 15,00" vira "15", o Instagram vira "@perfil". Sem isso, um dado corrigido à
+ * mão sairia num formato diferente do que a banda preencheu, e quem copia a ficha
+ * para fazer a arte levaria "R$ R$ 15".
+ *
+ * Os dados moram em dois lugares, e isto aqui sabe qual é qual: nome, telefone,
+ * Instagram, data e hora são colunas da planilha; couvert, tributo e colab ficam
+ * dentro do registro dos arquivos recebidos (a coluna Artes).
+ *
+ * Data e hora NÃO passam pelo alterarShow: ele recalcula o calendário de
+ * publicações, que está desligado — e falha em toda inscrição, porque nenhuma tem
+ * artes. Aqui só se grava o dado.
+ *
+ * Devolve o valor como ficou gravado, para a tela mostrar o que de fato valeu.
+ */
+function painelEditarCampo(chave, id, campo, valor) {
+  exigirChave(chave);
+  var prog = acharProgramacao(id);
+  if (!prog) throw new Error('Inscrição não encontrada.');
+  var bruto = String(valor == null ? '' : valor).trim();
+  var colunas = null;
+  var recebidos = null;
+  var gravado;
+
+  if (campo === 'banda') {
+    gravado = bruto.slice(0, 80);
+    if (!gravado) throw new Error('O nome da banda não pode ficar em branco.');
+    colunas = { Banda: gravado };
+  } else if (campo === 'telefone') {
+    gravado = bruto.slice(0, 30);
+    if (gravado && gravado.replace(/\D/g, '').length < 10) {
+      throw new Error('Telefone incompleto: precisa do DDD e do número.');
+    }
+    colunas = { Telefone: gravado };
+  } else if (campo === 'instagram') {
+    gravado = arrobaLimpa(bruto);
+    colunas = { InstagramBanda: gravado };
+  } else if (campo === 'data') {
+    if (!bruto) throw new Error('A data do show não pode ficar em branco.');
+    var d = paraData(bruto);
+    gravado = fmt(d, 'yyyy-MM-dd');
+    colunas = { DataShow: gravado, DiaSemana: DIAS_SEMANA[d.getDay()] };
+  } else if (campo === 'hora') {
+    // Mais exigente que o paraHora, que na dúvida devolve 20:00: aqui é alguém
+    // corrigindo a hora, e trocar o que ela escreveu por 20:00 em silêncio é pior
+    // que recusar.
+    var m = bruto.match(/^(\d{1,2})\s*[:hH]?\s*(\d{2})?$/);
+    if (!m || Number(m[1]) > 23 || Number(m[2] || 0) > 59) {
+      throw new Error('Hora não reconhecida. Escreva como 21:30.');
+    }
+    gravado = pad2(Number(m[1])) + ':' + pad2(Number(m[2] || 0));
+    colunas = { HoraShow: gravado };
+  } else if (campo === 'tributo') {
+    gravado = nomeDoTributo(bruto);
+    recebidos = { tributo: gravado };
+  } else if (campo === 'couvert') {
+    gravado = valorDeCouvert(bruto);
+    if (bruto && !gravado) {
+      throw new Error('Couvert não reconhecido. Escreva só o valor, como 15 ou 15,00 — ' +
+        'ou deixe em branco para entrada franca.');
+    }
+    recebidos = { couvert: gravado };
+  } else if (campo === 'colab') {
+    var perfis = perfisDeColaboracao([bruto]);
+    gravado = perfis[0] || '';
+    recebidos = { colabs: perfis };
+  } else {
+    throw new Error('Este dado não pode ser editado: ' + campo);
+  }
+
+  if (recebidos) {
+    var artes = {};
+    try { artes = JSON.parse(prog.Artes || '{}'); } catch (x) { artes = {}; }
+    artes.recebidos = artes.recebidos || {};
+    Object.keys(recebidos).forEach(function (k) { artes.recebidos[k] = recebidos[k]; });
+    colunas = { Artes: JSON.stringify(artes) };
+  }
+  gravarCampos(ABA.PROGRAMACOES, prog._linha, colunas);
+  registrar('INFO', id, 'CAMPO_EDITADO', campo + ' = ' + gravado);
+  return gravado;
+}
+
+/**
+ * Exclui UMA inscrição de vez: a linha sai da planilha, as publicações que ela
+ * tivesse na fila saem junto, e a pasta com as fotos vai para a lixeira do Drive.
+ *
+ * Diferente de cancelar, que só marca a inscrição e a deixa no painel. Serve para
+ * o que não deveria estar lá: teste, inscrição duplicada, banda que desistiu.
+ *
+ * A pasta vai para a LIXEIRA, não é apagada: fica 30 dias recuperável no Drive. Os
+ * dados preenchidos (telefone, couvert…) moravam só na linha e não voltam — por
+ * isso fica no histórico uma linha dizendo o que foi excluído.
+ *
+ * Como na limpeza geral, além da chave é preciso mandar a palavra EXCLUIR: a chave
+ * protege contra estranhos, a palavra contra um clique errado de quem tem a chave.
+ */
+function painelExcluirInscricao(chave, id, confirmacao) {
+  exigirChave(chave);
+  if (String(confirmacao) !== 'EXCLUIR') {
+    throw new Error('Exclusão não confirmada. Nada foi apagado.');
+  }
+  return comTrava('excluirInscricao', function () {
+    var prog = acharProgramacao(id);
+    if (!prog) throw new Error('Inscrição não encontrada. Ela já pode ter sido excluída.');
+
+    // A pasta ANTES da linha: o endereço dela está guardado na linha.
+    var pastaFoi = false;
+    if (prog.PastaId) {
+      try {
+        DriveApp.getFolderById(prog.PastaId).setTrashed(true);
+        pastaFoi = true;
+      } catch (e) { /* a pasta pode já não existir; a linha sai assim mesmo */ }
+    }
+
+    // De baixo para cima: apagar uma linha sobe as de baixo, e a numeração das que
+    // ainda faltam apagar mudaria no meio do caminho.
+    linhas(ABA.AGENDAMENTOS).filter(function (a) {
+      return String(a.ProgramacaoId) === String(id);
+    }).map(function (a) { return a._linha; })
+      .sort(function (x, y) { return y - x; })
+      .forEach(function (n) { aba(ABA.AGENDAMENTOS).deleteRows(n, 1); });
+
+    aba(ABA.PROGRAMACOES).deleteRows(prog._linha, 1);
+
+    registrar('AVISO', id, 'INSCRICAO_EXCLUIDA',
+      prog.Banda + ' (show em ' + fmt(paraData(prog.DataShow), 'dd/MM/yyyy') + ', telefone ' +
+      (prog.Telefone || '—') + ', ' + (prog.InstagramBanda || 'sem @') + ')' +
+      (pastaFoi ? '; a pasta das fotos foi para a lixeira do Drive' : '; pasta não encontrada'));
+    return true;
+  });
+}
+
+/** Tudo o que a banda preencheu, em texto, para o dados.txt da exportação. */
+function fichaEmTextoDoServidor(prog) {
+  var r = recebidosDe(prog);
+  var data = paraData(prog.DataShow);
+  var linhasTexto = [
+    'Banda: ' + (prog.Banda || ''),
+    'Data do show: ' + fmt(data, 'dd/MM/yyyy') + ' (' + String(prog.DiaSemana || '').toLowerCase() + ')',
+    'Hora do show: ' + horaTexto(prog.HoraShow),
+    'Tributo a: ' + (r.tributo || 'não é tributo'),
+    'Telefone: ' + (prog.Telefone || 'não informado'),
+    'Instagram: ' + (prog.InstagramBanda || 'não informado'),
+    'Couvert: ' + (r.couvert ? 'R$ ' + r.couvert : 'sem couvert (entrada franca)'),
+    'Colab: ' + (((r.colabs || [])[0]) || 'não pediu colaboração'),
+    'Fotos: ' + (r.fotos || []).length +
+      (r.juntar ? ' (de integrantes separados, para juntar numa só)' : '') +
+      (r.logo ? ' + logo' : ' · sem logo'),
+    'Inscrita em: ' + (prog.RecebidoEm ? fmt(new Date(prog.RecebidoEm), 'dd/MM/yyyy HH:mm') : '—')
+  ];
+  // Quebra de linha do Windows: é no Bloco de Notas que este arquivo vai ser aberto.
+  return linhasTexto.join('\r\n') + '\r\n';
+}
+
+/** Nome de pasta que o Windows aceita: sem / \ : * ? " < > | e sem ponto no fim. */
+function nomeDePasta(texto) {
+  var limpo = String(texto || '').replace(/[\/\\:*?"<>|\u0000-\u001f]+/g, ' ')
+    .replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 80);
+  return limpo || 'sem nome';
+}
+
+// Um zip do Apps Script não pode passar de 50 MB. Com folga, cada parte fecha em 40.
+var LIMITE_PARTE_EXPORTACAO = 40 * 1024 * 1024;
+
+/**
+ * Todas as bandas num .zip: uma pasta por banda, com o nome dela, e dentro as
+ * fotos, a logo e um dados.txt com tudo o que ela preencheu.
+ *
+ * O zip fica salvo no Drive, na pasta Exportações, e o painel recebe o link — em
+ * vez de o arquivo vir direto para o navegador, como no zip de uma banda só. Com
+ * todas as bandas juntas ele passa do tamanho que o Google consegue devolver numa
+ * resposta. A exportação anterior vai para a lixeira, para a pasta não acumular
+ * cópias velhas.
+ *
+ * Se passar dos 40 MB, vem em partes, sem nunca partir uma banda ao meio.
+ * Inscrição cancelada não entra.
+ *
+ * `de` e `ate` (AAAA-MM-DD, os dois opcionais) recortam pela DATA DE INSCRIÇÃO, o
+ * mesmo critério do relatório em PDF, e valem os dias inteiros: "até 20/11" inclui
+ * quem se inscreveu às 23h do dia 20. Em branco, não há limite daquele lado.
+ */
+function painelExportarTudo(chave, de, ate) {
+  exigirChave(chave);
+  var inicio = de ? paraData(de) : null;
+  var fim = ate ? paraData(ate) : null;
+  if (fim) fim.setHours(23, 59, 59, 999);
+  if (inicio && fim && inicio > fim) {
+    throw new Error('A data inicial é depois da final. Confira o período.');
+  }
+  var progs = linhas(ABA.PROGRAMACOES).filter(function (p) {
+    if (String(p.Situacao) === 'CANCELADA') return false;
+    var quando = new Date(p.RecebidoEm);
+    if (inicio && !(quando >= inicio)) return false;
+    if (fim && !(quando <= fim)) return false;
+    return true;
+  }).sort(function (a, b) {
+    return new Date(a.RecebidoEm).getTime() - new Date(b.RecebidoEm).getTime();
+  });
+  if (!progs.length) return { bandas: 0, partes: [], falhas: [] };
+
+  var usados = {};
+  var falhas = [];
+  var grupos = [];
+  var atual = { blobs: [], bytes: 0 };
+
+  progs.forEach(function (prog) {
+    // A mesma banda inscrita duas vezes não pode cair na mesma pasta: uma apagaria
+    // as fotos da outra dentro do zip.
+    var base = nomeDePasta(prog.Banda);
+    var pasta = base;
+    var n = 2;
+    while (usados[pasta.toLowerCase()]) pasta = base + ' (' + (n++) + ')';
+    usados[pasta.toLowerCase()] = true;
+
+    var daBanda = [Utilities.newBlob(fichaEmTextoDoServidor(prog), 'text/plain', pasta + '/dados.txt')];
+    var r = recebidosDe(prog);
+    (r.fotos || []).forEach(function (foto, i) {
+      var usar = foto.manual && foto.manual.id ? foto.manual : foto;
+      if (!usar || !usar.id) return;
+      try {
+        var arq = DriveApp.getFileById(usar.id);
+        var ext = (String(arq.getName()).match(/\.[A-Za-z0-9]+$/) || ['.jpg'])[0];
+        daBanda.push(arq.getBlob().setName(pasta + '/foto' + (i + 1) + ext));
+      } catch (e) {
+        falhas.push(pasta + ': foto' + (i + 1));
+      }
+    });
+    var logo = logoDaProgramacao(prog);
+    if (logo) {
+      try {
+        var arqLogo = DriveApp.getFileById(logo.id);
+        var extLogo = (String(arqLogo.getName()).match(/\.[A-Za-z0-9]+$/) || ['.png'])[0];
+        daBanda.push(arqLogo.getBlob().setName(pasta + '/logo' + extLogo));
+      } catch (e) {
+        falhas.push(pasta + ': logo');
+      }
+    }
+
+    var peso = daBanda.reduce(function (t, b) { return t + b.getBytes().length; }, 0);
+    if (atual.blobs.length && atual.bytes + peso > LIMITE_PARTE_EXPORTACAO) {
+      grupos.push(atual);
+      atual = { blobs: [], bytes: 0 };
+    }
+    atual.blobs = atual.blobs.concat(daBanda);
+    atual.bytes += peso;
+  });
+  if (atual.blobs.length) grupos.push(atual);
+
+  var destino = subpasta(pastaRaiz(), 'Exportações');
+  var velhos = destino.getFiles();
+  while (velhos.hasNext()) velhos.next().setTrashed(true);
+
+  // Com período escolhido, ele vai no nome: dois zips de períodos diferentes não
+  // podem parecer o mesmo arquivo na pasta de downloads.
+  var quando = (inicio || fim)
+    ? 'inscritas_' + (inicio ? fmt(inicio, 'dd-MM-yyyy') : 'inicio') + '_a_' +
+      (fim ? fmt(fim, 'dd-MM-yyyy') : 'hoje')
+    : fmt(new Date(), 'yyyy-MM-dd_HH-mm');
+  var partes = grupos.map(function (g, i) {
+    var nome = 'woodstock_bandas_' + quando +
+      (grupos.length > 1 ? '_parte' + (i + 1) + 'de' + grupos.length : '') + '.zip';
+    var arquivo = destino.createFile(Utilities.zip(g.blobs, nome));
+    return {
+      nome: nome,
+      url: arquivo.getDownloadUrl(),
+      mb: Math.max(1, Math.round(g.bytes / 1024 / 1024))
+    };
+  });
+
+  registrar('INFO', '', 'EXPORTACAO', progs.length + ' bandas em ' + partes.length +
+    ' arquivo(s)' + (falhas.length ? '; faltaram: ' + falhas.join(', ') : ''));
+  return { bandas: progs.length, partes: partes, falhas: falhas };
 }
 
 function painelDefinirConfig(chave, nome, valor) {

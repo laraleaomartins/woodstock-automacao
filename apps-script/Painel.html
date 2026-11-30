@@ -176,7 +176,36 @@
   /* No instante do "copiado", a palavra entra no lugar do ícone: o verde sozinho
      diz que algo aconteceu, não o quê. */
   .dado .pista.feito{font-size:9.5px;letter-spacing:.8px;text-transform:uppercase}
-  .dado .val{padding-right:20px}
+
+  /* ---------- editar um dado ----------
+     O valor mora num campo de digitar que fica TRAVADO até apertar o lápis. Travado,
+     ele se parece com texto, não com um formulário: a ficha continua sendo para
+     ler. Aberto, ganha borda e fundo de campo, e Salvar e Cancelar ao lado. */
+  /* min-width:0 no bloco: um campo de digitar tem largura mínima própria, e sem
+     isto ele empurrava a ficha para fora da tela no celular. */
+  .dado{min-width:0}
+  .linhaDado{display:flex;align-items:center;gap:6px;min-width:0}
+  .dado input.val{flex:1;min-width:0;font:inherit;font-size:14.5px;line-height:1.3;
+    color:var(--texto);background:transparent;border:1px solid transparent;
+    border-radius:6px;padding:3px 0;text-overflow:ellipsis}
+  .dado input.val:disabled{opacity:1;-webkit-text-fill-color:var(--texto);cursor:text}
+  .dado input.val::placeholder{color:#6f6f6f;font-style:italic;font-size:13px;
+    -webkit-text-fill-color:#6f6f6f;opacity:1}
+  .dado.editando{border-color:#5a5a5a;background:#202020}
+  .dado.editando input.val{background:#000;border-color:var(--borda);padding:6px 8px;
+    color-scheme:dark}
+  .dado.editando input.val:focus{outline:none;border-color:var(--vermelho)}
+  .botoesDado{display:flex;align-items:center;gap:4px;flex:0 0 auto}
+  .dado .icone{position:static;display:inline-flex;align-items:center;justify-content:center;
+    min-width:28px;height:28px;padding:0 6px;border-radius:6px;border:1px solid transparent;
+    background:transparent;color:#7a7a7a;cursor:pointer;opacity:1}
+  .dado .icone:hover{color:#e0e0e0;border-color:#454545;background:#262626}
+  .dado .icone:focus-visible{outline:2px solid var(--vermelho);outline-offset:1px}
+  .dado.copiado{border-color:#1a6b33;background:#102a19}
+  .dado.copiado .pista{color:#7ee29a}
+  /* Editando, o bloco ocupa a linha inteira do grupo: o campo precisa de largura
+     para digitar, e Salvar fica AO LADO dele, sem espremer nada. */
+  .dado.editando{grid-column:1/-1}
 
   /* ---------- as fotos ----------
      Uma ação por foto: baixar. Eram quatro, e três serviam ao gerador de arte. */
@@ -198,7 +227,9 @@
     color:#f0f0f0;border-radius:5px;padding:3px 7px}
 
   @media (max-width: 640px){
-    .blocos{grid-template-columns:1fr 1fr}
+    /* Uma coluna: com os botões de copiar e editar ao lado, duas colunas cortavam
+       o valor ("Os Vig…") — e o valor é o que se veio ler. */
+    .blocos{grid-template-columns:1fr}
     .fotos{grid-template-columns:1fr 1fr;gap:8px;padding:8px}
     .foto img{height:120px}
     .foto figcaption{flex-direction:column;align-items:stretch;gap:6px}
@@ -319,10 +350,17 @@
     <button class="b mini" onclick="limparUm(['fShowDe','fShowAte'])" title="limpar este filtro">×</button>
   </div>
   <div class="grupoFiltro">
-    <span class="rotuloFiltro">Relatório em PDF</span>
+    <span class="rotuloFiltro">Relatório em PDF · por data de inscrição</span>
     <button class="b" onclick="baixarRelatorio('SEMANAL')">Semanal</button>
     <button class="b" onclick="baixarRelatorio('MENSAL')">Mensal</button>
     <button class="b" onclick="baixarRelatorio('TRIMESTRAL')">Trimestral</button>
+  </div>
+  <div class="grupoFiltro">
+    <span class="rotuloFiltro">Baixar bandas em .zip · inscritas de</span>
+    <input type="date" id="fZipDe">
+    <span class="ate">até</span>
+    <input type="date" id="fZipAte">
+    <button class="b" onclick="exportarTudo(this)">Baixar .zip</button>
   </div>
   <div class="grupoFiltro">
     <button class="b" onclick="limparFiltros()">Limpar tudo</button>
@@ -471,7 +509,6 @@ function carregar(){
 }
 
 function desenhar(){
-  var e = dados.estado;
   // O resumo falava de publicação — fila, publicadas, modo —, que não existe mais.
   // Agora conta o que este painel coleta: inscrições e fotos.
   var ativas = dados.programacoes.filter(function(p){ return p.situacao !== 'CANCELADA'; });
@@ -480,17 +517,12 @@ function desenhar(){
     ativas.length + (ativas.length === 1 ? ' inscrição' : ' inscrições') + ' · ' +
     fotos + (fotos === 1 ? ' foto recebida' : ' fotos recebidas');
 
-  var trava = document.getElementById('trava');
-  if (!e.publicandoDeVerdade){
-    trava.style.display = 'block';
-    trava.innerHTML = '<b>Modo de teste ligado.</b> O sistema faz tudo — cria as artes, escreve as ' +
-      'legendas e cumpre o calendário — mas <b>não envia nada para o Instagram</b>; as publicações ' +
-      'ficam marcadas como SIMULADO. Para publicar de verdade, mude <code>PUBLICAR_DE_VERDADE</code> ' +
-      'para SIM em Configurações.';
-  } else if (!e.instagramConectado){
-    trava.style.display = 'block';
-    trava.innerHTML = '<b>Instagram não conectado.</b> As publicações vão falhar até as credenciais serem configuradas.';
-  } else { trava.style.display = 'none'; }
+  // A faixa amarela avisava "modo de teste: não envia nada para o Instagram" e
+  // "Instagram não conectado". As duas falavam da publicação, que saiu de
+  // circulação: o painel é de coleta, e nada aqui publica, nem de teste. Mostrar o
+  // aviso só fazia parecer que faltava ligar alguma coisa. Ela fica escondida; o
+  // espaço continua no HTML para o dia em que o motor for religado.
+  document.getElementById('trava').style.display = 'none';
 
   desenharProgramacoes(); desenharAgenda(); desenharHistorico();
 }
@@ -622,20 +654,7 @@ function desenharProgramacoes(){
           return '<div class="grupoDados">' +
             '<div class="rotuloGrupo">' + esc(g.titulo) + '</div>' +
             '<div class="blocos">' + g.itens.map(function(d){
-              var corpo =
-                '<span class="rot">' + esc(d.rotulo) + '</span>' +
-                '<span class="val">' + esc(d.valor) + '</span>';
-              // Bloco sem resposta não é botão: não há o que copiar, e um alvo de
-              // clique que não faz nada é pior que um pedaço de texto parado.
-              // TODO campo com resposta é copiável, inclusive os que ficam de fora
-              // do "copiar tudo": uma coisa é o que vai na ficha inteira, outra é
-              // poder pegar um dado sozinho. Campo sem resposta não vira botão —
-              // não há o que copiar.
-              return d.copiavel
-                ? '<button class="dado" title="copiar ' + esc(d.rotulo.toLowerCase()) + '" ' +
-                  'onclick="copiarCampo(this,' + aspas(p.id) + ',' + aspas(d.rotulo) +
-                  ')">' + corpo + '<span class="pista">' + ICONE_COPIAR + '</span></button>'
-                : '<div class="dado semValor">' + corpo + '</div>';
+              return htmlDoDado(p, d);
             }).join('') + '</div></div>';
         }).join('') +
       '</div>';
@@ -649,13 +668,15 @@ function desenharProgramacoes(){
       acoesFinais.push('<a class="b" href="' + esc(p.pastaUrl) + '" target="_blank">' +
         'Abrir a pasta no Drive</a>');
     }
-    acoesFinais.push('<button class="b" onclick="mudarShow(this,' + aspas(p.id) +
-      ')">Corrigir data ou hora</button>');
 
-    var perigo = ['CANCELADA'].indexOf(p.situacao) < 0
-      ? '<div class="acoes perigo"><button class="b risco" onclick="acao(this,' +
-        aspas('cancelar') + ',' + aspas(p.id) + ')">Cancelar esta inscrição</button></div>'
-      : '';
+    var perigo = '<div class="acoes perigo">' +
+      (['CANCELADA'].indexOf(p.situacao) < 0
+        ? '<button class="b risco" onclick="acao(this,' + aspas('cancelar') + ',' +
+          aspas(p.id) + ')">Cancelar esta inscrição</button>'
+        : '') +
+      '<button class="b risco" onclick="excluirInscricao(this,' + aspas(p.id) +
+        ')">Excluir esta inscrição</button>' +
+      '</div>';
 
     return '<div class="cartao">' +
       '<div class="linha">' +
@@ -691,31 +712,45 @@ function desenharProgramacoes(){
 // `vazio` marca os que não têm resposta, para a tela os mostrar apagados em vez de
 // com o mesmo peso de um dado de verdade. `copiavel` é falso neles: não há o que
 // copiar, e um botão que copia nada é um botão que mente.
+//
+// `campo` é o nome com que o servidor grava o dado (painelEditarCampo), `tipo` o
+// tipo do campo de digitar e `cru` o valor no formato de digitar — a data
+// "2026-12-05" e não "05/12/2026 · sexta-feira", o couvert "15" e não "R$ 15".
+// Sem `campo`, o dado não é editável: "Fotos" e "Inscrita em" descrevem o envio,
+// não são algo que a banda escreveu.
 function dadosDaBanda(p){
   var fotos = (p.fotos || []).length;
   var colab = (p.colabs && p.colabs.length) ? p.colabs[0] : '';
   return [
-    { rotulo: 'Banda', valor: p.banda || '—', copiavel: !!p.banda, vazio: !p.banda },
+    { rotulo: 'Banda', valor: p.banda || '—', copiavel: !!p.banda, vazio: !p.banda,
+      campo: 'banda', tipo: 'text', cru: p.banda },
     { rotulo: 'Data do show',
       valor: (p.dataShow || '—') + (p.diaSemana ? ' · ' + p.diaSemana.toLowerCase() : ''),
-      copiavel: !!p.dataShow, vazio: !p.dataShow },
+      copiavel: !!p.dataShow, vazio: !p.dataShow,
+      campo: 'data', tipo: 'date', cru: p.dataShowISO },
     { rotulo: 'Hora do show', valor: p.horaShow || '—',
-      copiavel: !!p.horaShow, vazio: !p.horaShow },
+      copiavel: !!p.horaShow, vazio: !p.horaShow,
+      campo: 'hora', tipo: 'time', cru: p.horaShow },
     // Vai no "copiar tudo" junto com o resto: quem faz a arte precisa do nome
     // homenageado escrito, e é isso que o público lê para saber o que vai ouvir.
     { rotulo: 'Tributo a', valor: p.tributo || 'não é tributo',
-      copiavel: !!p.tributo, vazio: !p.tributo },
+      copiavel: !!p.tributo, vazio: !p.tributo,
+      campo: 'tributo', tipo: 'text', cru: p.tributo },
     // Fora do "copiar tudo": a ficha inteira costuma ir para alguém de fora, e o
     // telefone de quem se inscreveu não precisa viajar junto. Copiado sozinho,
     // continua à mão — é só clicar no bloco.
     { rotulo: 'Telefone', valor: p.telefone || 'não informado',
-      copiavel: !!p.telefone, vazio: !p.telefone, foraDoTudo: true },
+      copiavel: !!p.telefone, vazio: !p.telefone, foraDoTudo: true,
+      campo: 'telefone', tipo: 'tel', cru: p.telefone },
     { rotulo: 'Instagram', valor: p.instagram || 'não informado',
-      copiavel: !!p.instagram, vazio: !p.instagram },
+      copiavel: !!p.instagram, vazio: !p.instagram,
+      campo: 'instagram', tipo: 'text', cru: p.instagram },
     { rotulo: 'Couvert', valor: p.couvert ? 'R$ ' + p.couvert : 'sem couvert (entrada franca)',
-      copiavel: !!p.couvert, vazio: !p.couvert },
+      copiavel: !!p.couvert, vazio: !p.couvert,
+      campo: 'couvert', tipo: 'text', cru: p.couvert },
     { rotulo: 'Colab', valor: colab || 'não pediu colaboração',
-      copiavel: !!colab, vazio: !colab },
+      copiavel: !!colab, vazio: !colab,
+      campo: 'colab', tipo: 'text', cru: colab },
     // Estes dois descrevem o envio, não a banda: colados numa conversa não dizem
     // nada a quem recebe. Continuam copiáveis um a um, para quando forem úteis.
     { rotulo: 'Fotos', valor: fotos + (fotos === 1 ? ' foto' : ' fotos') +
@@ -759,6 +794,104 @@ function fichaEmTexto(p){
 function copiarFicha(botao, id){
   var p = acharPrograma(id);
   if (p) copiar(botao, fichaEmTexto(p));
+}
+
+// ------------------------------------------------- editar um dado
+
+// O dado aberto para edição agora, se houver: { id, campo, valor }. Um de cada vez —
+// abrir outro fecha este. `valor` guarda o que já foi digitado, para a tela poder
+// ser redesenhada (outra ação terminou, por exemplo) sem apagar a digitação.
+var edicao = null;
+
+var ICONE_EDITAR =
+  '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M12 20h9"></path>' +
+  '<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>' +
+  '</svg>';
+
+function editandoEste(id, campo){
+  return !!(edicao && edicao.id === id && edicao.campo === campo);
+}
+
+/**
+ * Um bloco da ficha: o rótulo, o valor num campo TRAVADO, e ao lado os botões de
+ * copiar e de editar. Editando, o campo destrava e os botões viram Salvar e
+ * Cancelar.
+ *
+ * Travado, o campo mostra o valor do jeito de ler ("05/12/2026 · sexta-feira");
+ * aberto, do jeito de digitar ("2026-12-05", num seletor de data).
+ */
+function htmlDoDado(p, d){
+  var aberto = d.campo && editandoEste(p.id, d.campo);
+  var args = aspas(p.id) + ',' + aspas(d.campo || '');
+  var campoHtml, botoes = '';
+
+  if (aberto){
+    var atual = edicao.valor != null ? edicao.valor : (d.cru || '');
+    campoHtml = '<input class="val" type="' + d.tipo + '" value="' + esc(atual) + '"' +
+      (d.campo === 'couvert' ? ' inputmode="decimal" placeholder="em branco = entrada franca"' : '') +
+      ' oninput="edicao.valor=this.value"' +
+      ' onkeydown="teclaNaEdicao(event,this,' + args + ')">';
+    botoes =
+      '<button class="b mini forte" onclick="salvarCampo(this,' + args + ')">Salvar</button>' +
+      '<button class="b mini" onclick="fecharEdicao()">Cancelar</button>';
+  } else {
+    campoHtml = '<input class="val" type="text" disabled value="' +
+      esc(d.vazio ? '' : d.valor) + '" placeholder="' + esc(d.vazio ? d.valor : '') + '"' +
+      ' title="' + esc(d.valor) + '">';
+    if (d.copiavel){
+      botoes += '<button class="icone pista" title="copiar ' + esc(d.rotulo.toLowerCase()) +
+        '" onclick="copiarCampo(this.closest(\'.dado\'),' + aspas(p.id) + ',' +
+        aspas(d.rotulo) + ')">' + ICONE_COPIAR + '</button>';
+    }
+    if (d.campo){
+      botoes += '<button class="icone" title="editar ' + esc(d.rotulo.toLowerCase()) +
+        '" onclick="abrirEdicao(' + args + ')">' + ICONE_EDITAR + '</button>';
+    }
+  }
+
+  return '<div class="dado' + (d.vazio && !aberto ? ' semValor' : '') +
+      (aberto ? ' editando' : '') + '">' +
+    '<span class="rot">' + esc(d.rotulo) + '</span>' +
+    '<div class="linhaDado">' + campoHtml +
+      (botoes ? '<span class="botoesDado">' + botoes + '</span>' : '') +
+    '</div></div>';
+}
+
+function abrirEdicao(id, campo){
+  edicao = { id: id, campo: campo, valor: null };
+  desenharProgramacoes();
+  var aberto = document.querySelector('.dado.editando input');
+  if (aberto){
+    aberto.focus();
+    if (aberto.select && aberto.type === 'text') aberto.select();
+  }
+}
+
+function fecharEdicao(){
+  edicao = null;
+  desenharProgramacoes();
+}
+
+function teclaNaEdicao(evento, campo, id, nome){
+  if (evento.key === 'Enter'){
+    evento.preventDefault();
+    var salvar = campo.closest('.dado').querySelector('.b.forte');
+    if (salvar && !salvar.disabled) salvarCampo(salvar, id, nome);
+  } else if (evento.key === 'Escape'){
+    fecharEdicao();
+  }
+}
+
+// Se o servidor recusar (data inválida, couvert ilegível), o recado diz o porquê e o
+// campo continua aberto com o que foi digitado, para corrigir sem redigitar.
+function salvarCampo(botao, id, campo){
+  var entrada = botao.closest('.dado').querySelector('input');
+  var valor = entrada ? entrada.value : '';
+  chamar('painelEditarCampo', [id, campo, valor], function(){
+    edicao = null;
+    carregar();
+  }, 'editar|' + id + '|' + campo, botao);
 }
 
 // Copiar um campo só, pelo rótulo. O valor não viaja dentro do atributo do botão
@@ -890,21 +1023,71 @@ function trocarModo(seletor, id){
   chamar('painelDefinirModo', [id, seletor.value], null, 'modo|' + id);
 }
 
-function mudarShow(botao, id){
+
+
+
+/**
+ * Excluir uma inscrição de vez: some do painel, a linha sai da planilha e a pasta
+ * com as fotos vai para a lixeira do Drive.
+ *
+ * Diferente de cancelar, que só marca. A confirmação diz o nome da banda e o que se
+ * perde, porque isto não volta pelo painel.
+ */
+function excluirInscricao(botao, id){
   var p = acharPrograma(id);
-  if (!p) return;
-  var d = prompt('Nova data do show (AAAA-MM-DD). Deixe como está para não mudar:',
-                 p.dataShowISO);
-  if (d === null) return;
-  var h = prompt('Novo horário do show (HH:MM):', p.horaShow);
-  if (h === null) return;
-  chamar('painelAlterarShow', [id, d, h], null, 'alterar|' + id, botao);
+  var nome = p ? p.banda : 'esta inscrição';
+  var pula = String.fromCharCode(10) + String.fromCharCode(10);
+  if (!confirm('Excluir ' + nome + (p ? ' (show em ' + p.dataShow + ')' : '') + '?' + pula +
+               'Ela some do painel e dos relatórios, e os dados preenchidos são apagados. ' +
+               'As fotos vão para a lixeira do Google Drive, onde ficam 30 dias.' + pula +
+               'Isso não pode ser desfeito pelo painel.')) return;
+  if (edicao && edicao.id === id) edicao = null;
+  chamar('painelExcluirInscricao', [id, 'EXCLUIR'], null, 'excluir|' + id, botao);
 }
 
-
+/**
+ * Todas as bandas num .zip só: uma pasta por banda, com as fotos, a logo e um
+ * dados.txt.
+ *
+ * O arquivo fica salvo no Drive e abre por um link, em vez de vir direto para o
+ * navegador como o zip de uma banda: com todas juntas ele passa do tamanho que o
+ * Google consegue devolver de uma vez. Quando passa até do tamanho de um zip, vem
+ * em partes — um link para cada.
+ */
+function exportarTudo(botao){
+  // As duas datas são opcionais: em branco, sem limite daquele lado; as duas em
+  // branco, todas as bandas.
+  var de = document.getElementById('fZipDe').value;
+  var ate = document.getElementById('fZipAte').value;
+  if (de && ate && de > ate){
+    recado('A data inicial é depois da final. Confira o período.', 6000);
+    return;
+  }
+  chamar('painelExportarTudo', [de, ate], function(r){
+    var lista = (r && r.partes) || [];
+    if (!lista.length){
+      recado((de || ate) ? 'Nenhuma banda se inscreveu nesse período.'
+                         : 'Nenhuma banda para exportar.', 7000);
+      return;
+    }
+    document.getElementById('janelaCorpo').innerHTML =
+      '<h3>Pronto: ' + r.bandas + (r.bandas === 1 ? ' banda' : ' bandas') + '</h3>' +
+      '<p class="meta">O arquivo ficou salvo no seu Google Drive, na pasta ' +
+        '<b>Exportações</b>. Clique para baixar' +
+        (lista.length > 1 ? ' — veio em ' + lista.length + ' partes, porque passou do ' +
+          'tamanho que cabe num zip só' : '') + '.</p>' +
+      lista.map(function(z){
+        return '<p><a class="b forte" href="' + esc(z.url) + '" target="_blank">' +
+          esc(z.nome) + ' · ' + z.mb + ' MB</a></p>';
+      }).join('') +
+      (r.falhas && r.falhas.length
+        ? '<p class="meta">Não consegui pegar: ' + esc(r.falhas.join(', ')) + '</p>' : '');
+    document.getElementById('janela').showModal();
+  }, 'exportarTudo', botao);
+}
 
 function baixarRelatorio(periodo){
-  recado('Montando o relatório… as artes entram embutidas, então demora um pouco.', 60000);
+  recado('Montando o relatório… as fotos entram embutidas, então demora um pouco.', 60000);
   google.script.run
     .withSuccessHandler(function(r){
       baixarBase64(r);
@@ -1120,8 +1303,22 @@ document.querySelectorAll('nav button').forEach(function(b){
   };
 });
 
+// O "até" do zip já vem com a data de hoje: o pedido comum é "de tal dia até
+// agora". É só sugestão — dá para trocar ou apagar. A data é a do computador de
+// quem abre o painel, e não a do servidor, que fica em outro fuso.
+(function(){
+  var hoje = new Date();
+  var campo = document.getElementById('fZipAte');
+  if (campo && !campo.value){
+    campo.value = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') +
+      '-' + String(hoje.getDate()).padStart(2, '0');
+  }
+})();
+
 carregar();
-setInterval(carregar, 120000);
+// A atualização automática espera quem está editando: no meio da digitação, ela
+// redesenharia a lista e o campo aberto fecharia sozinho.
+setInterval(function(){ if (!edicao) carregar(); }, 120000);
 </script>
 </body>
 </html>
