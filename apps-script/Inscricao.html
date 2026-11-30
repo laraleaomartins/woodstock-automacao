@@ -277,38 +277,93 @@ function mostrarErro(texto){
 }
 
 /**
- * Encolhe a imagem antes de enviar. Foto de celular tem 6000 pixels de largura e
- * 12 MB; a arte final tem 1080. Encolher deixa o envio rápido e não tira qualidade
- * nenhuma da peça. PNG continua PNG, para não perder a transparência.
+ * Deixa a imagem pronta para enviar: decodifica, encolhe e devolve em texto.
+ *
+ * O DEFEITO QUE ISTO CONSERTA, visto numa inscrição real em 30/11/2026: a banda
+ * preencheu tudo, chegou na tela de conferência — com as fotos aparecendo — clicou
+ * em enviar, e recebeu "Não consegui ler 1001716395.jpg". Tentou muitas vezes.
+ * Nenhuma inscrição chegou ao sistema; a falha foi no celular dela.
+ *
+ * A causa estava em usar DOIS caminhos para a mesma foto. A prévia desenhava a
+ * imagem com um endereço temporário (createObjectURL) e funcionava; o envio lia o
+ * arquivo byte a byte (FileReader) e falhava. No Android isso acontece com foto
+ * escolhida de Google Fotos, de pasta na nuvem ou da aba "Recentes": o sistema
+ * entrega um atalho que serve para desenhar e não garante os bytes depois.
+ *
+ * Agora há UM caminho só, o que já se mostrou confiável: a imagem é decodificada
+ * pelo endereço temporário e sai pela tela de desenho. O passo que falhava deixou
+ * de existir.
+ *
+ * Duas consequências de ter um caminho só, e as duas são boas:
+ *   - toda foto passa pela tela de desenho, mesmo a pequena, então o que sai é
+ *     sempre PNG ou JPEG de verdade — formato estranho de celular não chega mais
+ *     ao servidor dizendo ser outra coisa;
+ *   - o endereço temporário é devolvido no fim, sempre. Cada um segura a foto
+ *     inteira na memória do navegador, e num celular com quatro fotos de câmera
+ *     isso pesa.
  */
 function prepararImagem(arquivo){
   return new Promise(function(ok, erro){
-    var leitor = new FileReader();
-    leitor.onerror = function(){ erro(new Error('Não consegui ler ' + arquivo.name)); };
-    leitor.onload = function(){
-      var img = new Image();
-      img.onerror = function(){ erro(new Error(arquivo.name + ' não parece ser uma imagem.')); };
-      img.onload = function(){
+    var url = URL.createObjectURL(arquivo);
+    var soltar = function(){ try { URL.revokeObjectURL(url); } catch (e) {} };
+
+    var img = new Image();
+
+    img.onerror = function(){
+      soltar();
+      erro(new Error('Não consegui abrir "' + arquivo.name + '". Isso costuma ' +
+        'acontecer com foto escolhida direto do Google Fotos ou da aba Recentes. ' +
+        'Tente escolher a mesma foto pela Galeria, ou baixe ela para o celular antes.'));
+    };
+
+    img.onload = function(){
+      try {
         var maior = Math.max(img.width, img.height);
-        var escala = maior > LADO_MAXIMO ? LADO_MAXIMO / maior : 1;
-        var ehPng = /png/i.test(arquivo.type);
-        if (escala === 1){
-          ok({ nome: arquivo.name, tipo: arquivo.type,
-               conteudo: leitor.result.split(',')[1] });
+        if (!maior){
+          soltar();
+          erro(new Error('A imagem "' + arquivo.name + '" veio vazia. Escolha outra.'));
           return;
         }
+        var escala = maior > LADO_MAXIMO ? LADO_MAXIMO / maior : 1;
         var tela = document.createElement('canvas');
-        tela.width = Math.round(img.width * escala);
-        tela.height = Math.round(img.height * escala);
-        var ctx = tela.getContext('2d');
-        ctx.drawImage(img, 0, 0, tela.width, tela.height);
-        var tipo = ehPng ? 'image/png' : 'image/jpeg';
-        var url = tela.toDataURL(tipo, 0.92);
-        ok({ nome: arquivo.name, tipo: tipo, conteudo: url.split(',')[1] });
-      };
-      img.src = leitor.result;
+        tela.width = Math.max(1, Math.round(img.width * escala));
+        tela.height = Math.max(1, Math.round(img.height * escala));
+        tela.getContext('2d').drawImage(img, 0, 0, tela.width, tela.height);
+
+        // PNG continua PNG, para não perder a transparência de uma logo.
+        var tipo = /png/i.test(arquivo.type) ? 'image/png' : 'image/jpeg';
+        var saida = tela.toDataURL(tipo, 0.92);
+        soltar();
+
+        if (!saida || saida.indexOf(',') < 0){
+          erro(new Error('Não consegui preparar "' + arquivo.name +
+            '" para envio. Tente com outra foto.'));
+          return;
+        }
+        ok({ nome: arquivo.name, tipo: tipo, conteudo: saida.split(',')[1] });
+      } catch (e) {
+        soltar();
+        erro(new Error('Não consegui preparar "' + arquivo.name + '": ' + e.message));
+      }
     };
-    leitor.readAsDataURL(arquivo);
+
+    img.src = url;
+  });
+}
+
+/**
+ * Tenta preparar a imagem de novo antes de desistir.
+ *
+ * A falha de leitura no celular é intermitente: a mesma foto que falha numa vez
+ * costuma passar na seguinte, porque o sistema do telefone ainda estava buscando o
+ * arquivo. Fazer a banda recomeçar o formulário por causa disso é caro demais para
+ * uma coisa que uma segunda tentativa resolve.
+ */
+function prepararImagemComTeimosia(arquivo){
+  return prepararImagem(arquivo).catch(function(primeiroErro){
+    return new Promise(function(ok){ setTimeout(ok, 400); })
+      .then(function(){ return prepararImagem(arquivo); })
+      .catch(function(){ throw primeiroErro; });
   });
 }
 
@@ -391,8 +446,8 @@ function enviarDeVerdade(){
   botao.disabled = true;
   botao.textContent = 'Preparando as imagens…';
 
-  var tarefas = escolhidas.fotos.map(prepararImagem);
-  if (escolhidas.logo) tarefas.push(prepararImagem(escolhidas.logo));
+  var tarefas = escolhidas.fotos.map(prepararImagemComTeimosia);
+  if (escolhidas.logo) tarefas.push(prepararImagemComTeimosia(escolhidas.logo));
 
   Promise.all(tarefas).then(function(prontas){
     var logo = escolhidas.logo ? prontas.pop() : null;
