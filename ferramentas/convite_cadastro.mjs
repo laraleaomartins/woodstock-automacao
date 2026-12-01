@@ -69,6 +69,13 @@ ${fonte('OswaldB', 'oswald-latin-700-normal.woff2')}
 
   @page{size:208mm 297mm;margin:0}
   *{box-sizing:border-box;margin:0;padding:0}
+  /* O CONTORNO DA FOLHA, e a razão de ele estar aqui em cima também.
+     O nome do bar em marca d'água sangra 40mm para fora dos dois lados. A folha
+     corta o que sobra, mas o DOCUMENTO continuava largo por baixo — e o navegador,
+     na hora de imprimir, encolhe tudo para caber o documento inteiro. Resultado:
+     um PDF com o desenho a 84%, encostado no canto, e uma faixa preta sobrando.
+     Recortar também aqui é o que faz o papel ter a largura do desenho. */
+  html{width:208mm;height:297mm;overflow:hidden}
   body{width:208mm;height:297mm;background:#0a0a0a;color:#fff;font-family:Oswald;
     position:relative;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 
@@ -192,7 +199,14 @@ ${fonte('OswaldB', 'oswald-latin-700-normal.woff2')}
 </body></html>`;
 
 const navegador = await chromium.launch();
+// A tela do navegador já nasce do tamanho da folha (208 x 297 mm em pontos de
+// tela). Assim o que for medido depois é medido contra o papel, e não contra uma
+// janela de tamanho qualquer.
+const LARGURA = Math.round(208 * 96 / 25.4);
+const ALTURA = Math.round(297 * 96 / 25.4);
+
 const pagina = await navegador.newPage();
+await pagina.setViewportSize({ width: LARGURA, height: ALTURA });
 await pagina.setContent(html, { waitUntil: 'load' });
 await pagina.evaluate(() => document.fonts.ready);
 // A folha tem medida fixa e o que passar dela é cortado sem aviso — já aconteceu
@@ -224,14 +238,33 @@ if (sobra.folga < 0) {
   console.log('cabe, com ' + sobra.folga + 'px de folga — ' + medida);
 }
 
-await pagina.pdf({ path: SAIDA, width: '208mm', height: '297mm', printBackground: true });
+// preferCSSPageSize manda o navegador usar a medida do @page que está na folha.
+//
+// SEM ISSO O PDF SAI ERRADO, e de um jeito traiçoeiro: o desenho fica inteiro, mas
+// encolhido a 84% e encostado no canto de cima à esquerda, com uma faixa preta
+// sobrando embaixo e à direita. Passando a medida por fora E no @page, o navegador
+// aplica a conta duas vezes. A imagem de prévia continuava perfeita, porque ela é
+// uma foto da tela e não passa pela impressão — foi por isso que o defeito durou
+// três versões sem ninguém ver.
+// A segunda armadilha da impressão: se QUALQUER coisa escapar da largura da
+// folha, o navegador encolhe o desenho inteiro para caber e encosta no canto. Foi
+// o que a marca d'água fez durante três versões, e a prévia em imagem não
+// mostrava, porque imagem é foto da tela e não passa pela impressora.
+const larguraDoDesenho = await pagina.evaluate(() => document.documentElement.scrollWidth);
+if (larguraDoDesenho > LARGURA) {
+  console.error('ATENÇÃO: alguma coisa passa da largura da folha (' + larguraDoDesenho +
+    'px contra ' + LARGURA + 'px). O PDF vai sair encolhido e encostado no canto.');
+} else {
+  console.log('nada passa da largura da folha');
+}
+
+await pagina.pdf({ path: SAIDA, preferCSSPageSize: true, printBackground: true });
 
 // PREVIA=caminho.png grava a mesma folha como imagem. Serve para OLHAR o resultado
 // sem abrir leitor de PDF — foi assim que o desenho desta página foi conferido.
 if (process.env.PREVIA) {
-  await pagina.setViewportSize({ width: 786, height: 1123 });
   await pagina.screenshot({ path: process.env.PREVIA,
-    clip: { x: 0, y: 0, width: 786, height: 1123 } });
+    clip: { x: 0, y: 0, width: LARGURA, height: ALTURA } });
   console.log('prévia em imagem: ' + process.env.PREVIA);
 }
 
