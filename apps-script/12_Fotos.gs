@@ -50,6 +50,40 @@ function gravarRecebidos(prog, recebidos) {
  * feia. Misturar as duas coisas faria o painel afirmar uma capacidade que não
  * existe.
  */
+/**
+ * O endereço da pasta onde as FOTOS da banda estão de verdade.
+ *
+ * O botão do painel abria a pasta do show, que é só um invólucro: dentro dela está
+ * a RECEBIDOS, e é lá que as fotos ficam. Era um clique a mais toda vez — e virou
+ * um clique a mais e nada mais, depois que as outras quatro subpastas foram
+ * apagadas e sobrou só ela dentro.
+ *
+ * O identificador da RECEBIDOS é guardado na primeira vez que é procurado. Procurar
+ * no Drive custa uma viagem, e o painel lista uma dúzia de bandas de uma vez:
+ * fazendo isso a cada carregamento, seriam doze viagens só para montar links.
+ *
+ * Sem RECEBIDOS — inscrição antiga, pasta mexida à mão — cai na pasta do show, que
+ * é onde a pessoa consegue se virar. Link que não abre é pior que link que abre um
+ * nível acima.
+ */
+function pastaDasFotos(prog) {
+  if (!prog || !prog.PastaId) return '';
+
+  var recebidos = recebidosDe(prog);
+  if (recebidos.pastaFotosId) return String(recebidos.pastaFotosId);
+
+  try {
+    var achadas = DriveApp.getFolderById(prog.PastaId).getFoldersByName('RECEBIDOS');
+    if (!achadas.hasNext()) return String(prog.PastaId);
+    var id = achadas.next().getId();
+    recebidos.pastaFotosId = id;
+    gravarRecebidos(prog, recebidos);
+    return id;
+  } catch (e) {
+    return String(prog.PastaId);
+  }
+}
+
 function fotosDaProgramacao(prog) {
   var recebidos = recebidosDe(prog);
   return (recebidos.fotos || []).map(function (f, i) {

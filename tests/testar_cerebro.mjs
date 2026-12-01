@@ -1111,6 +1111,29 @@ teste('Limpar a base exige a palavra exata, e preserva a configuração', (ctx, 
     'e o histórico recomeça dizendo que a base foi limpa');
 });
 
+teste('O botão do Drive abre a pasta das FOTOS, não o invólucro do show', (ctx, estado) => {
+  // Abria a pasta do show, que é só um invólucro: dentro dela está a RECEBIDOS, e é
+  // lá que as fotos ficam. Era um clique a mais toda vez — e virou um clique a mais
+  // e nada mais, depois que as outras subpastas foram apagadas e sobrou só ela.
+  const id = ctx.receberInscricao(inscricaoFalsa()).id;
+  const prog = ctx.acharProgramacao(id);
+
+  const dasFotos = ctx.pastaDasFotos(prog);
+  const recebidosId = (estado.pastas[prog.PastaId] || {}).filhas.RECEBIDOS;
+  conferir(dasFotos === recebidosId, 'aponta para a RECEBIDOS, e não para a do show');
+  conferir(dasFotos !== prog.PastaId, 'ou seja, não é mais o invólucro');
+
+  const painel = ctx.painelCarregar('chave-de-teste');
+  const linha = painel.programacoes.find((x) => x.id === id);
+  conferir(linha.pastaUrl.indexOf(recebidosId) > 0,
+    'e é esse endereço que chega ao botão');
+
+  // A busca no Drive custa uma viagem, e o painel lista uma dúzia de bandas de uma
+  // vez. Guardar o identificador na primeira vez evita doze viagens por carregada.
+  const guardado = JSON.parse(ctx.acharProgramacao(id).Artes).recebidos.pastaFotosId;
+  conferir(guardado === recebidosId, 'o identificador fica guardado para a próxima vez');
+});
+
 teste('NADA é apagado por tempo: só a mão do administrador apaga', () => {
   // Regra do bar, dita em 30/11/2026: nunca nada deve sair do painel por idade.
   // Dado de banda some só quando a pessoa que administra manda apagar — e manda

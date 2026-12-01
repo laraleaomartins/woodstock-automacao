@@ -55,7 +55,10 @@ function painelCarregar(chave) {
       modo: String(p.Modo || ''),
       erro: String(p.Erro || ''),
       avisos: String(p.Avisos || ''),
-      pastaUrl: p.PastaId ? 'https://drive.google.com/drive/folders/' + p.PastaId : '',
+      // Abre onde as FOTOS estão, e não o invólucro do show: a pasta do show tem
+      // só a RECEBIDOS dentro, e parar nela é pedir mais um clique para chegar ao
+      // que se foi buscar. Ver pastaDasFotos.
+      pastaUrl: p.PastaId ? 'https://drive.google.com/drive/folders/' + pastaDasFotos(p) : '',
       recebidos: (artes.recebidos && artes.recebidos.fotos ? artes.recebidos.fotos.length : 0) +
         (artes.recebidos && artes.recebidos.logo ? 1 : 0),
       // O couvert e os perfis da colaboração moram dentro do registro dos arquivos
