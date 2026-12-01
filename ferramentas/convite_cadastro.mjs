@@ -26,7 +26,7 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.join(AQUI, '..');
 
 const LINK = process.argv[2];
-const SAIDA = path.resolve(process.argv[3] || path.join(RAIZ, 'docs', 'convite-cadastro-bandas.pdf'));
+const SAIDA = path.resolve(process.argv[3] || path.join(RAIZ, 'docs', 'Convite-Woodstock-cadastro.pdf'));
 
 if (!LINK || !/^https:\/\//i.test(LINK)) {
   console.error('Falta o endereço do cadastro (começando com https://).');
