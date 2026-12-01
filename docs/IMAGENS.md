@@ -1,5 +1,15 @@
 # O tratamento das imagens
 
+> ## Desativado em 30/11/2026
+>
+> Este documento descreve o **tratamento automático das imagens**, que fazia as fotos das bandas
+> virarem artes. O sistema virou um painel de coleta e **não gera mais arte**: o motor está
+> desligado por duas travas, não apagado (ver
+> [O motor desligado](ARQUITETURA.md#o-motor-desligado)).
+>
+> Fica aqui inteiro porque cada regra descrita abaixo foi paga com um defeito real, e é o que
+> será preciso ler se um dia o motor for religado. **Nada aqui vale para o painel de hoje.**
+
 Como as fotos que as bandas mandam viram as artes publicadas.
 
 Este documento existe por um motivo prático: **o tratamento precisa sair certo

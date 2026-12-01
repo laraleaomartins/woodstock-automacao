@@ -1,5 +1,16 @@
 # Relatório de entrega — fotos, edição de artes e relatórios em PDF
 
+> ## Histórico — entrega de 10/11/2026
+>
+> Este é o relatório de uma entrega, escrito quando o sistema ainda gerava as artes. A parte de
+> **editar e refazer arte** descrita abaixo não existe mais: em 30/11/2026 o sistema virou um
+> painel de coleta e o motor de artes foi desligado (ver
+> [O motor desligado](ARQUITETURA.md#o-motor-desligado)).
+>
+> O que continua valendo, e vale a leitura: a causa dos defeitos dos **relatórios em PDF** e a
+> orientação de foto na tela de inscrição. Para o sistema de hoje, ler
+> [OPERACAO.md](OPERACAO.md).
+
 Fecha o pedido de 10/11/2026. Escrito para ser lido sem abrir código: cada defeito vem
 com o que acontecia na tela, por que acontecia e o que passou a acontecer.
 
