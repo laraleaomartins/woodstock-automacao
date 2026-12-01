@@ -4,8 +4,9 @@
 avisa por e-mail, mostra tudo num painel e entrega em `.zip` e em relatório PDF. As artes são
 feitas fora do sistema.
 
-Até 30/11/2026 ele também gerava as 6 artes e publicava no Instagram sozinho. Esse motor
-continua **inteiro no código, desligado** — ver [O motor desligado](docs/ARQUITETURA.md#o-motor-desligado).
+Até 30/11/2026 ele também gerava as 6 artes e publicava no Instagram sozinho. Em 01/12/2026 esse
+motor **foi apagado do código** — fica no histórico do repositório, e o porquê está em
+[ARQUITETURA.md](docs/ARQUITETURA.md).
 
 ## Situação de cada parte
 
@@ -17,16 +18,15 @@ continua **inteiro no código, desligado** — ver [O motor desligado](docs/ARQU
 | Entrega em `.zip` (uma pasta por @ da banda) | **no ar** |
 | Relatórios em PDF (semana, mês, trimestre e intervalo escolhido) | **no ar** |
 | Limpeza manual do Drive e da base | **no ar** — três palavras de confirmação, nada por tempo |
-| Testes | **285 verificações** do cérebro, 74 do preparo de imagens, 7 da oficina |
-| Geração das artes e publicação no Instagram | **desligada** em 30/11/2026, por duas travas; código preservado |
+| Testes | **166 verificações**, todas do painel e da página |
+| Geração das artes e publicação no Instagram | **apagada** em 01/12/2026; recuperável pelo histórico |
 
 ## Como está organizado
 
 ```
-kit-original/     o ZIP recebido, intacto, com o ZIP original junto
-gerador/          o gerador do kit — DESATIVADO, preservado
-apps-script/      o sistema: roda nos servidores do Google
-worker/           a oficina de imagens — DESATIVADA, preservada
+kit-original/     o ZIP recebido, intacto (material de marca, não é código)
+apps-script/      o sistema inteiro: roda nos servidores do Google
+ferramentas/      o gerador do convite em PDF para as bandas
 tests/            simulador do ambiente Google e os testes
 docs/             ARQUITETURA.md (as peças e o porquê), OPERACAO.md (o dia a dia),
                   INSTALACAO.md, IMAGENS.md e ENTREGA-FOTOS-E-RELATORIOS.md (histórico)
@@ -36,11 +36,5 @@ docs/             ARQUITETURA.md (as peças e o porquê), OPERACAO.md (o dia a d
 
 ```bash
 node tests/testar_cerebro.mjs    # o sistema, contra um simulador do ambiente Google
-python tests/testar_imagens.py   # o preparo das fotos e da logo (motor desligado)
+node tests/fotografia.mjs x.json # grava o comportamento, para comparar depois de mexer
 ```
-
-## A única mudança feita no kit
-
-O gerador montava o endereço das fontes de um jeito que só funciona em Mac e Linux. No Windows
-as peças saíam com a fonte errada e o selo de couvert cortado. Corrigido em `gerador/render3.js`
-e `gerador/lockup.js`; o desenho não foi tocado. A cópia intacta está em `kit-original/`.

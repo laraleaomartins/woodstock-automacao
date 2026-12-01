@@ -4,7 +4,7 @@
 >
 > Só a **Parte 1 (Google)** vale hoje, e já está feita. A Parte 2 (GitHub como oficina das artes,
 > com GitHub Pages) e a Parte 3 (Instagram) eram do motor de artes, **desligado em 30/11/2026**
-> — ver [O motor desligado](ARQUITETURA.md#o-motor-desligado). O GitHub continua no ar com um
+> — ver [ARQUITETURA.md](ARQUITETURA.md). O GitHub continua no ar com um
 > papel só: a conferência diária das ferramentas.
 >
 > O formulário do Google citado aqui foi criado na instalação e **não deve ser usado**: a tela de

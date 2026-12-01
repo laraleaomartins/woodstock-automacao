@@ -4,7 +4,7 @@
 > fotos, e você baixa tudo para fazer as artes fora do sistema.
 >
 > Até 30/11/2026 ele também gerava as artes e publicava no Instagram sozinho. Isso foi
-> **desligado**, não apagado — ver [O motor desligado](#o-motor-desligado) no fim. Se você
+> **apagado** do código em 01/12/2026 — ver o fim deste documento. Se você
 > encontrar neste repositório um texto falando de artes prontas, aprovação de peças ou
 > calendário de publicação, é dessa época.
 
@@ -215,23 +215,33 @@ imprime — comparando com o dia anterior, a biblioteca que mudou aparece sozinh
 dona do script. Se ele for usado por outro projeto, a conta troca e o envio passa a ser recusado
 com *"caller does not have permission"*; o conserto é `npx clasp login` e escolher a conta certa.
 
-## O motor desligado
+## O motor de artes, que não existe mais
 
-Gerar arte e publicar no Instagram continuam **inteiros no código** e desligados por uma chave:
-`MOTOR_DE_ARTES_LIGADO`, em `apps-script/00_Config.gs`.
+Até 30/11/2026 este sistema também gerava as seis artes de cada show e publicava no Instagram
+sozinho. Em 01/12/2026 tudo isso **foi apagado do código**, a pedido do bar: saíram 79 funções de
+arte, legenda, calendário e publicação, a oficina de imagens, o gerador dos layouts e as artes
+antigas que ficavam num site público.
 
-**São duas travas, e isso é de propósito.** A chave é respeitada em `cutucarGithub` — que acorda a
-oficina — e em `jobsDeArtes`, por onde a oficina pede trabalho. O fluxo "Produzir artes" também
-está desativado na aba Actions do GitHub.
+Se algum dia precisar voltar, está inteiro no histórico do repositório — o commit chama-se
+"Limpeza: o motor de artes, o Instagram e o Facebook saem do sistema".
 
-O motivo de serem duas: em 12/11/2026 o motor foi desligado só nas rotinas de relógio, e
-`cutucarGithub` ficou livre. Ela é chamada de **seis lugares**, entre eles a criação de cada
-inscrição — e o sistema produziu arte por **17 dias**, para doze bandas reais, enquanto a chave
-dizia que estava parado.
+### O que o sistema guarda hoje
 
-**Para religar:** pôr a chave em `true`, rodar `instalar()` para recriar os gatilhos, e reativar o
-fluxo no GitHub. Nenhuma linha precisa ser reescrita.
+Só o que o painel usa: a chave do painel, o endereço da planilha, o da pasta raiz no Drive e o do
+formulário antigo do Google. **Nenhuma chave da Meta.** As que existiam foram apagadas em
+01/12/2026.
 
-Por que não foi apagado: aquilo custou dezenas de defeitos reais para ficar de pé — a memória que
-o motor dos modelos não devolve, o contorno cinza da máscara dura, a polaroide que cortava o
-artista. Reescrever seria pagar tudo de novo.
+### O que ainda depende de você, nas suas contas
+
+O sistema não tem mais como falar com o Instagram. Mas o aplicativo que foi criado lá continua
+cadastrado na sua conta até você tirar, e isso é feito entrando na conta:
+
+| Onde | O que fazer |
+| --- | --- |
+| Instagram, no celular | Configurações › **Aplicativos e sites** › remover *Woodstock Agenda* |
+| Facebook | Configurações › **Integrações empresariais** › remover o que aparecer do bar |
+| developers.facebook.com | **Meus aplicativos** › *Woodstock Agenda* › Configurações › Excluir |
+| GitHub | github.com/settings/personal-access-tokens › apagar o acesso do Woodstock |
+
+A conta profissional do Instagram e a Página do Facebook do bar **não precisam ser desfeitas** —
+elas são suas e servem para o bar, não para este sistema.

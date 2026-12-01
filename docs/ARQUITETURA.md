@@ -3,7 +3,7 @@
 > **O que o sistema faz hoje:** coleta. A banda preenche a ficha e manda as fotos; o sistema
 > guarda, mostra no painel e entrega em `.zip` e em PDF. **Não** gera arte e **não** publica no
 > Instagram — isso existe no código, desligado, e está descrito em
-> [O motor desligado](#o-motor-desligado).
+> [O motor de artes, que foi apagado](#o-motor-de-artes-que-foi-apagado).
 
 ## Como o sistema se divide
 
@@ -43,12 +43,11 @@ Nenhum item pede cartão de crédito e nenhum vira pago depois.
 
 | Arquivo | O que guarda |
 |---|---|
-| `00_Config.gs` | nomes das abas, situações, **e a chave `MOTOR_DE_ARTES_LIGADO`** |
+| `00_Config.gs` | nomes das abas, situações e os ajustes da configuração |
 | `01_Instalacao.gs` | `instalar()`: cria planilha, pastas, gatilhos e implanta |
 | `02_Gatilho.gs` | recebe a inscrição, valida, cria pastas, grava a linha |
-| `04_Agenda.gs` | a agenda dos shows |
-| `06_Rotinas.gs` | o que roda por relógio — **e a primeira trava do motor** |
-| `07_Api.gs` | a porta de fora (`doGet`/`doPost`) — **e a segunda trava** |
+| `04_Agenda.gs` | a situação de cada inscrição: cancelar, reprovar |
+| `07_Api.gs` | a porta de fora (`doGet`/`doPost`) |
 | `08_Util.gs` | planilha, log, escape, e o reconhecimento de formato de imagem |
 | `10_Painel.gs` | o painel: carregar, corrigir, excluir, zip, relatório, limpezas |
 | `11_Inscricao.gs` | a tela de inscrição do lado do servidor |
@@ -102,32 +101,21 @@ teto de 2.000 min/mês com risco de cobrança. Nenhum segredo mora no repositór
 ficam nas propriedades do projeto Apps Script e nos segredos do GitHub, e o arquivo de credenciais
 está no `.gitignore`.
 
-## O motor desligado
+## O motor de artes, que foi apagado
 
-Gerar arte e publicar no Instagram continuam **inteiros no código**, desligados pela chave
-`MOTOR_DE_ARTES_LIGADO` em `00_Config.gs`.
+Em 01/12/2026 o motor de artes e a publicação saíram do código, a pedido do bar. Com eles foram
+embora `05_Instagram.gs`, `03_Legendas.gs`, `06_Rotinas.gs`, as rotinas de relógio, a oficina em
+`worker/`, o gerador em `gerador/`, o fluxo do GitHub que produzia arte e as artes publicadas no
+site público.
 
-```
-00_Config.gs    var MOTOR_DE_ARTES_LIGADO = false;
-06_Rotinas.gs   cutucarGithub()  -> if (!MOTOR_DE_ARTES_LIGADO) return;   (trava 1)
-07_Api.gs       jobsDeArtes()    -> if (!MOTOR_DE_ARTES_LIGADO) return []; (trava 2)
-GitHub Actions  fluxo "Produzir artes" desativado na aba Actions
-```
+**Como se soube o que podia sair:** a lista não foi feita no olho. O próprio código foi lido para
+montar o mapa de quem chama quem, a partir das três portas que existem — a página de inscrição, o
+painel e a API — e só o que nenhuma delas alcança foi apagado. E, para provar que nada mudou, o
+comportamento do servidor e as duas telas foram gravados antes e depois e comparados: a página
+pública saiu com zero pixels diferentes.
 
-**São duas travas de propósito.** Uma fecha a saída — a função que acorda a oficina —, a outra
-fecha a entrada — a porta por onde a oficina pede trabalho. Em 12/11/2026 o motor foi desligado só
-nas rotinas de relógio, e `cutucarGithub` ficou livre; ela é chamada de seis lugares, entre eles a
-criação de cada inscrição, e o sistema produziu arte por **17 dias** para doze bandas reais
-enquanto a chave dizia que estava parado.
+Ficou um teste que falha se qualquer nome do motor, qualquer endereço da Meta ou uma chamada nova
+para fora reaparecer no código.
 
-Também ficaram desligados: `05_Instagram.gs` e a fila de publicações, as quatro subpastas por show
-que só o motor preenchia (ARTES-FEED, ARTES-STORIES, LEGENDAS, AGENDAMENTOS), a oficina em `worker/`
-e o gerador em `gerador/`. Cada arquivo tem no alto um cabeçalho dizendo desde quando está parado e
-como religar.
-
-**Para religar:** pôr a chave em `true`, rodar `instalar()` para recriar os gatilhos, e reativar o
-fluxo no GitHub. Nenhuma linha precisa ser reescrita.
-
-Por que não foi apagado: aquilo custou dezenas de defeitos reais para ficar de pé — a memória que o
-motor dos modelos não devolve, o contorno cinza da máscara dura, a polaroide que cortava o artista.
-Reescrever seria pagar tudo de novo.
+O sistema não guarda mais nenhuma chave da Meta. Tirar o aplicativo de dentro do Instagram e do
+Facebook é feito nas contas, e o caminho está em [OPERACAO.md](OPERACAO.md).

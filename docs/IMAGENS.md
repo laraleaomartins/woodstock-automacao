@@ -4,8 +4,7 @@
 >
 > Este documento descreve o **tratamento automático das imagens**, que fazia as fotos das bandas
 > virarem artes. O sistema virou um painel de coleta e **não gera mais arte**: o motor está
-> desligado por duas travas, não apagado (ver
-> [O motor desligado](ARQUITETURA.md#o-motor-desligado)).
+> apagado do código em 01/12/2026, e fica só no histórico do repositório.
 >
 > Fica aqui inteiro porque cada regra descrita abaixo foi paga com um defeito real, e é o que
 > será preciso ler se um dia o motor for religado. **Nada aqui vale para o painel de hoje.**
