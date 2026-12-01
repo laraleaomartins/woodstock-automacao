@@ -67,9 +67,9 @@ ${fonte('Bebas', 'bebas-neue-latin-400-normal.woff2')}
 ${fonte('Oswald', 'oswald-latin-500-normal.woff2')}
 ${fonte('OswaldB', 'oswald-latin-700-normal.woff2')}
 
-  @page{size:A4;margin:0}
+  @page{size:208mm 297mm;margin:0}
   *{box-sizing:border-box;margin:0;padding:0}
-  body{width:210mm;height:297mm;background:#0a0a0a;color:#fff;font-family:Oswald;
+  body{width:208mm;height:297mm;background:#0a0a0a;color:#fff;font-family:Oswald;
     position:relative;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 
   /* O nome do bar em contorno, atrás de tudo: é a marca d'água das artes do kit,
@@ -78,11 +78,14 @@ ${fonte('OswaldB', 'oswald-latin-700-normal.woff2')}
     font-size:150px;line-height:.85;color:transparent;-webkit-text-stroke:2px rgba(255,255,255,.038);
     text-align:center;white-space:nowrap;letter-spacing:2px}
 
-  .folha{position:relative;padding:11mm 16mm 0;height:100%;display:flex;flex-direction:column}
+  .folha{position:relative;padding:0 15mm;height:100%;display:flex;flex-direction:column}
+  .miolo{flex:1;display:flex;flex-direction:column;justify-content:center;
+    padding:6mm 0;width:100%;max-width:170mm;margin:0 auto}
 
   .logo{width:70mm;display:block;margin:0 auto}
+  .logo{width:68mm}
 
-  .chamada{text-align:center;margin-top:6mm}
+  .chamada{text-align:center;margin-top:5mm}
   .chamada .ola{font-family:Bebas;font-size:19px;letter-spacing:5px;color:#ffc300}
   .chamada h1{font-family:Anton;font-size:53px;line-height:.92;letter-spacing:.5px;
     text-transform:uppercase;margin-top:3mm}
@@ -114,7 +117,7 @@ ${fonte('OswaldB', 'oswald-latin-700-normal.woff2')}
 
   /* A caixa das artes prontas. Separada e amarela porque é a única informação
      desta folha que a banda vai precisar DEPOIS de se inscrever. */
-  .artes{margin-top:auto;background:#241a00;border:2px solid #ffc300;border-radius:12px;
+  .artes{margin-top:7mm;background:#241a00;border:2px solid #ffc300;border-radius:12px;
     padding:6mm 7mm;display:flex;gap:6mm;align-items:center}
   .artes .selo{flex:none;text-align:center;width:22mm}
   .artes .selo .haste{width:5mm;height:7mm;background:#ffc300;margin:0 auto}
@@ -127,7 +130,7 @@ ${fonte('OswaldB', 'oswald-latin-700-normal.woff2')}
   .artes p{color:#e8d9a8;font-size:13px;line-height:1.5;margin-top:1.5mm}
   .artes b{color:#fff}
 
-  .rodape{margin:6mm -16mm 0;background:#d6121c;padding:4.5mm 16mm;display:flex;
+  .rodape{margin:0 -15mm;background:#d6121c;padding:4.5mm 15mm;display:flex;
     justify-content:space-between;align-items:center;font-family:Bebas;font-size:16px;
     letter-spacing:3px}
 </style></head><body>
@@ -135,6 +138,7 @@ ${fonte('OswaldB', 'oswald-latin-700-normal.woff2')}
 <div class="fantasma">WOODSTOCK</div>
 
 <div class="folha">
+ <div class="miolo">
   <img class="logo" src="${LOGO}" alt="Woodstock Rock Bar">
 
   <div class="chamada">
@@ -178,6 +182,8 @@ ${fonte('OswaldB', 'oswald-latin-700-normal.woff2')}
     </div>
   </div>
 
+ </div>
+
   <div class="rodape">
     <span>WOODSTOCK ROCK BAR</span>
     <span>@WOODSTOCKROCKBAR</span>
@@ -189,14 +195,43 @@ const navegador = await chromium.launch();
 const pagina = await navegador.newPage();
 await pagina.setContent(html, { waitUntil: 'load' });
 await pagina.evaluate(() => document.fonts.ready);
-await pagina.pdf({ path: SAIDA, width: '210mm', height: '297mm', printBackground: true });
+// A folha tem medida fixa e o que passar dela é cortado sem aviso — já aconteceu
+// de o rodapé sumir assim. Então ela é medida antes de imprimir.
+// Mede o MIOLO, e não a folha: a folha tem altura fixa e sempre "cabe" — o que
+// passa dela some sem aviso. Foi assim que o rodapé sumiu uma vez.
+const sobra = await pagina.evaluate(() => {
+  const folha = document.querySelector('.folha');
+  const miolo = document.querySelector('.miolo');
+  const rodape = document.querySelector('.rodape');
+  // Soltando o miolo da divisão do espaço por um instante, ele passa a ter a
+  // altura natural do conteúdo, que é o que precisa ser comparado. Enquanto ele
+  // divide o espaço da folha, qualquer conta dá zero: ele se encaixa sempre, e
+  // o que sobra é cortado calado. Foi assim que o rodapé sumiu uma vez.
+  const antes = { flex: miolo.style.flex, altura: miolo.style.height };
+  miolo.style.flex = 'none';
+  miolo.style.height = 'auto';
+  const natural = miolo.scrollHeight;
+  miolo.style.flex = antes.flex;
+  miolo.style.height = antes.altura;
+  return { folga: Math.round(folha.clientHeight - rodape.offsetHeight - natural),
+    conteudo: Math.round(natural), espaco: Math.round(folha.clientHeight - rodape.offsetHeight) };
+});
+
+const medida = sobra.conteudo + 'px de conteúdo em ' + sobra.espaco + 'px de folha';
+if (sobra.folga < 0) {
+  console.error('ATENÇÃO: passa ' + (-sobra.folga) + 'px e vai ser cortado — ' + medida);
+} else {
+  console.log('cabe, com ' + sobra.folga + 'px de folga — ' + medida);
+}
+
+await pagina.pdf({ path: SAIDA, width: '208mm', height: '297mm', printBackground: true });
 
 // PREVIA=caminho.png grava a mesma folha como imagem. Serve para OLHAR o resultado
 // sem abrir leitor de PDF — foi assim que o desenho desta página foi conferido.
 if (process.env.PREVIA) {
-  await pagina.setViewportSize({ width: 794, height: 1123 });
+  await pagina.setViewportSize({ width: 786, height: 1123 });
   await pagina.screenshot({ path: process.env.PREVIA,
-    clip: { x: 0, y: 0, width: 794, height: 1123 } });
+    clip: { x: 0, y: 0, width: 786, height: 1123 } });
   console.log('prévia em imagem: ' + process.env.PREVIA);
 }
 
