@@ -188,6 +188,56 @@ var LARGURA_MINIATURA = 220;
  * outro. O que cai dentro dele é decidido pela DATA DE INSCRIÇÃO (ver
  * painelRelatorio).
  */
+/**
+ * Um intervalo escolhido à mão, de uma data até outra.
+ *
+ * As duas pontas são opcionais e cada uma sozinha já quer dizer alguma coisa: só a
+ * inicial é "daquele dia para cá", só a final é "até aquele dia". Exigir as duas
+ * faria quem quer uma das metades ter de inventar a outra.
+ *
+ * O dia final entra INTEIRO, até 23:59. Sem isso, pedir "até 30 de novembro"
+ * deixaria de fora tudo que chegou no dia 30 — e quem escreve essa data está
+ * contando com o dia 30 incluído.
+ */
+function periodoEscolhido(deISO, ateISO) {
+  var de = deISO ? paraData(deISO) : null;
+  var ate = ateISO ? paraData(ateISO) : null;
+  if (de && isNaN(de.getTime())) de = null;
+  if (ate && isNaN(ate.getTime())) ate = null;
+  if (!de && !ate) return null;
+
+  // Datas trocadas acontecem, e recusar seria devolver um erro quando a intenção
+  // está clara. O sistema as põe na ordem e segue.
+  if (de && ate && de.getTime() > ate.getTime()) {
+    var troca = de; de = ate; ate = troca;
+  }
+
+  // Com uma ponta só, a outra é uma data de faz de conta — e ela não pode aparecer
+  // no nome do arquivo nem na capa. "01/01/2000 a 14/11/2026" faz quem lê procurar
+  // um começo que ninguém escolheu; "até 14/11/2026" é o que a pessoa pediu.
+  var abertoNoComeco = !de;
+  var abertoNoFim = !ate;
+
+  if (!de) de = new Date(2000, 0, 1);
+  if (!ate) ate = new Date();
+  ate.setHours(23, 59, 59, 999);
+  de.setHours(0, 0, 0, 0);
+
+  var nome, titulo;
+  if (abertoNoComeco) {
+    nome = 'ate_' + fmt(ate, 'yyyy-MM-dd');
+    titulo = 'até ' + fmt(ate, 'dd/MM/yyyy');
+  } else if (abertoNoFim) {
+    nome = 'desde_' + fmt(de, 'yyyy-MM-dd');
+    titulo = 'desde ' + fmt(de, 'dd/MM/yyyy');
+  } else {
+    nome = 'de_' + fmt(de, 'yyyy-MM-dd') + '_a_' + fmt(ate, 'yyyy-MM-dd');
+    titulo = fmt(de, 'dd/MM/yyyy') + ' a ' + fmt(ate, 'dd/MM/yyyy');
+  }
+
+  return { de: de, ate: ate, nome: nome, titulo: titulo };
+}
+
 function periodoDoRelatorio(nome) {
   var hoje = new Date();
   var de, ate, titulo, naCapa;
@@ -230,9 +280,17 @@ function periodoDoRelatorio(nome) {
  *
  * Inscrição cancelada não entra: ela não é mais uma banda que vai tocar.
  */
-function painelRelatorio(chave, periodo) {
+function painelRelatorio(chave, periodo, deISO, ateISO) {
   exigirChave(chave);
-  var faixa = periodoDoRelatorio(String(periodo || '').toUpperCase());
+
+  // Além da semana, do mês e do trimestre, um intervalo escolhido à mão. Os
+  // períodos prontos cobrem a prestação de contas de rotina; um intervalo qualquer
+  // cobre o resto — "o que entrou desde que a programação de janeiro abriu", "o
+  // movimento daquela semana de festival" —, e sem ele a resposta era abrir o
+  // relatório do mês inteiro e contar com o olho.
+  var faixa = (deISO || ateISO)
+    ? periodoEscolhido(deISO, ateISO)
+    : periodoDoRelatorio(String(periodo || '').toUpperCase());
   if (!faixa) throw new Error('Período desconhecido: ' + periodo);
 
   var de = faixa.de;

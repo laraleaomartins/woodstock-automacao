@@ -1111,6 +1111,83 @@ teste('Limpar a base exige a palavra exata, e preserva a configuração', (ctx, 
     'e o histórico recomeça dizendo que a base foi limpa');
 });
 
+teste('NADA é apagado por tempo: só a mão do administrador apaga', () => {
+  // Regra do bar, dita em 30/11/2026: nunca nada deve sair do painel por idade.
+  // Dado de banda some só quando a pessoa que administra manda apagar — e manda
+  // sabendo o que vai embora.
+  //
+  // Este teste lê o CÓDIGO, e não o comportamento, porque é isso que ele guarda:
+  // que ninguém acrescente mais tarde uma faxina automática achando que ajuda.
+  const FONTES = ['02_Gatilho.gs', '04_Agenda.gs', '06_Rotinas.gs', '10_Painel.gs',
+                  '01_Instalacao.gs', '12_Fotos.gs'];
+  const TUDO = FONTES.map(FONTE).join(String.fromCharCode(10));
+  const corpoDe = (nome) => {
+    const depois = TUDO.split('function ' + nome + '(')[1] || '';
+    return depois.split(String.fromCharCode(10) + 'function ')[0];
+  };
+
+  // 1. O que roda sozinho, por relógio, não pode apagar nada.
+  const porRelogio = [...new Set(
+    (TUDO.match(/newTrigger\('([a-zA-Z]+)'\)[^;]{0,80}timeBased/g) || [])
+      .map((t) => t.match(/'([a-zA-Z]+)'/)[1]))];
+  conferir(porRelogio.length > 0, 'as rotinas de relógio são: ' + porRelogio.join(', '));
+
+  const apagadoras = porRelogio.filter((n) => /setTrashed|deleteRows/.test(corpoDe(n)));
+  conferir(apagadoras.length === 0,
+    'nenhuma delas apaga nada' + (apagadoras.length ? ' — apagam: ' + apagadoras.join(', ') : ''));
+
+  // 2. Toda função que apaga dado de banda exige confirmação escrita, além da chave.
+  ['painelExcluirInscricao', 'limparBase', 'limparPastasMortas'].forEach((n) => {
+    conferir(/confirmacao/.test(corpoDe(n)),
+      n + ' exige confirmação escrita, e não só a chave');
+  });
+
+  // 3. Ninguém decide apagar olhando a IDADE do dado.
+  const porIdade = FONTES.filter((f) => {
+    const t = FONTE(f);
+    return /setTrashed|deleteRows/.test(t) &&
+           /(mais de \d+ (dias|meses)|trimestralmente|faxina|expirad)/i.test(t);
+  });
+  conferir(porIdade.length === 0,
+    'nenhum arquivo apaga por idade' + (porIdade.length ? ': ' + porIdade.join(', ') : ''));
+});
+
+teste('O relatório aceita um intervalo escolhido à mão', (ctx) => {
+  const p = ctx.periodoEscolhido;
+
+  const dois = p('2026-11-01', '2026-11-30');
+  conferir(dois.titulo === '01/11/2026 a 30/11/2026', 'de uma data até outra: ' + dois.titulo);
+  conferir(dois.ate.getHours() === 23 && dois.ate.getMinutes() === 59,
+    'o último dia entra INTEIRO — quem pede "até 30" conta com o dia 30');
+  conferir(dois.de.getHours() === 0, 'e o primeiro começa à meia-noite');
+
+  // Cada ponta sozinha já quer dizer alguma coisa. Exigir as duas faria quem quer
+  // uma das metades ter de inventar a outra.
+  const soDe = p('2026-11-10', '');
+  conferir(soDe && soDe.de.getDate() === 10 && soDe.ate >= new Date(2026, 10, 10),
+    'só a data inicial: daquele dia para cá');
+  conferir(soDe.titulo === 'desde 10/11/2026' && soDe.nome === 'desde_2026-11-10',
+    'e o nome não inventa um fim: ' + soDe.titulo);
+
+  const soAte = p('', '2026-11-10');
+  conferir(soAte && soAte.ate.getDate() === 10 && soAte.de.getFullYear() <= 2000,
+    'só a data final: até aquele dia');
+  // A data de faz de conta não pode vazar para o nome do arquivo nem para a capa:
+  // "01/01/2000 a 10/11/2026" faz procurar um começo que ninguém escolheu.
+  conferir(soAte.titulo === 'até 10/11/2026' && soAte.nome === 'ate_2026-11-10',
+    'e o começo inventado não aparece: ' + soAte.titulo);
+
+  // Datas trocadas acontecem, e a intenção está clara. Recusar seria devolver erro
+  // a quem já disse o que queria.
+  const invertido = p('2026-11-30', '2026-11-01');
+  conferir(invertido.titulo === '01/11/2026 a 30/11/2026',
+    'datas na ordem trocada são postas na ordem certa: ' + invertido.titulo);
+
+  conferir(p('', '') === null, 'sem nenhuma das duas, não é um período');
+  conferir(/^de_2026-11-01_a_2026-11-30$/.test(dois.nome),
+    'o intervalo vai no nome do arquivo: ' + dois.nome);
+});
+
 teste('Inscrição nova cria só a pasta que é usada', (ctx, estado) => {
   // Toda programação nascia com cinco subpastas, e quatro delas só eram preenchidas
   // pelo motor de artes e pela publicação. Com os dois desligados, elas nasciam

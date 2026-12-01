@@ -67,7 +67,7 @@ function doPost(e) {
       case 'relatorio':
         // O mesmo relatório do painel, pela API. Serve para conferir o arquivo sem
         // depender do navegador, e para quem quiser automatizar o envio dele.
-        return json({ ok: true, resultado: painelRelatorio(corpo.chave, corpo.periodo) });
+        return json({ ok: true, resultado: painelRelatorio(corpo.chave, corpo.periodo, corpo.de, corpo.ate) });
       case 'refazer':
         // `manter_caminho` reaproveita o mesmo tratamento, para quando o que mudou
         // foi o sistema e não a vontade sobre a arte.

@@ -96,6 +96,10 @@
   .acoes.apoio{align-items:center}
   .acoes.apoio .b{background:#1e1e1e;color:var(--texto)}
   .acoes.perigo{margin-top:2px}
+  .ateQuando{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .ateQuando input[type=date]{background:#000;color:var(--texto);
+    border:1px solid var(--borda);border-radius:7px;padding:7px 9px;font-size:13px}
+  .ateQuando .ate{color:var(--fraco);font-size:12px}
   /* Link que é botão tem de parecer botão: sem sublinhado e com a mesma caixa. */
   .acoes a.b{text-decoration:none;display:inline-flex;align-items:center}
   /* As artes têm formatos diferentes (feed é mais quadrado, story é mais alto), e
@@ -354,6 +358,16 @@
     <button class="b" onclick="baixarRelatorio('SEMANAL')">Semanal</button>
     <button class="b" onclick="baixarRelatorio('MENSAL')">Mensal</button>
     <button class="b" onclick="baixarRelatorio('TRIMESTRAL')">Trimestral</button>
+    <!-- Os prontos cobrem a prestação de contas de rotina. O intervalo à mão cobre
+         o resto — "desde que a programação de janeiro abriu", "a semana do
+         festival" —, que antes só se respondia tirando o mês inteiro e contando no
+         olho. As duas pontas são opcionais: cada uma sozinha já diz alguma coisa. -->
+    <span class="ateQuando">
+      <input type="date" id="relDe" aria-label="relatório a partir de">
+      <span class="ate">até</span>
+      <input type="date" id="relAte" aria-label="relatório até">
+      <button class="b" onclick="baixarRelatorioDoIntervalo(this)">Desse período</button>
+    </span>
   </div>
   <div class="grupoFiltro">
     <span class="rotuloFiltro">Baixar bandas em .zip · inscritas de</span>
@@ -1086,15 +1100,29 @@ function exportarTudo(botao){
   }, 'exportarTudo', botao);
 }
 
-function baixarRelatorio(periodo){
+function baixarRelatorio(periodo, de, ate, botao){
+  if (botao){ botao.disabled = true; }
+  var soltar = function(){ if (botao) botao.disabled = false; };
   recado('Montando o relatório… as fotos entram embutidas, então demora um pouco.', 60000);
   google.script.run
     .withSuccessHandler(function(r){
+      soltar();
       baixarBase64(r);
       recado('Relatório pronto: ' + r.shows + ' shows, ' + r.kb + ' KB.', 8000);
     })
-    .withFailureHandler(function(e){ recado('Não consegui: ' + e.message, 9000); })
-    .painelRelatorio(CHAVE, periodo);
+    .withFailureHandler(function(e){ soltar(); recado('Não consegui: ' + e.message, 9000); })
+    .painelRelatorio(CHAVE, periodo, de || '', ate || '');
+}
+
+function baixarRelatorioDoIntervalo(botao){
+  var de = document.getElementById('relDe').value;
+  var ate = document.getElementById('relAte').value;
+  if (!de && !ate){
+    recado('Escolha ao menos uma das duas datas. Só a inicial vale "daquele dia ' +
+           'para cá"; só a final, "até aquele dia".', 8000);
+    return;
+  }
+  baixarRelatorio('', de, ate, botao);
 }
 
 // Refazer não repete: cada pedido tenta um tratamento diferente do anterior,
