@@ -73,6 +73,10 @@ function doPost(e) {
         // foi o sistema e não a vontade sobre a arte.
         return json({ ok: true, resultado:
           refazerArtes(corpo.id, corpo.peca || '', corpo.manter_caminho === true) });
+      case 'limpar_pastas_mortas':
+        // Sem a palavra exata, só CONTA o que apagaria. Ver limparPastasMortas.
+        return json({ ok: true, resultado:
+          limparPastasMortas(corpo.chave, corpo.confirmacao) });
       case 'limpar_base':
         // Apaga TODOS os dados das bandas. Pede a palavra exata além da chave —
         // ver limparBase, em 10_Painel.gs.

@@ -1111,6 +1111,23 @@ teste('Limpar a base exige a palavra exata, e preserva a configuração', (ctx, 
     'e o histórico recomeça dizendo que a base foi limpa');
 });
 
+teste('Inscrição nova cria só a pasta que é usada', (ctx, estado) => {
+  // Toda programação nascia com cinco subpastas, e quatro delas só eram preenchidas
+  // pelo motor de artes e pela publicação. Com os dois desligados, elas nasciam
+  // vazias e ficavam assim para sempre: em 30/11/2026 foram 48 subpastas de 12
+  // shows para a lixeira, e sem isto voltariam na inscrição seguinte.
+  ctx.MOTOR_DE_ARTES_LIGADO = false;
+  try {
+    const id = ctx.receberInscricao(inscricaoFalsa()).id;
+    const prog = ctx.acharProgramacao(id);
+    const filhas = Object.keys((estado.pastas[prog.PastaId] || {}).filhas || {}).sort();
+    conferir(filhas.join(',') === 'RECEBIDOS',
+      'nasceu só a RECEBIDOS (nasceram: ' + (filhas.join(', ') || 'nenhuma') + ')');
+  } finally {
+    ctx.MOTOR_DE_ARTES_LIGADO = true;
+  }
+});
+
 teste('Com o motor desligado, NENHUM caminho chama a oficina', (ctx, estado) => {
   // O defeito que isto guarda custou 17 dias de produção silenciosa. Em 12/11/2026
   // o motor foi "desligado" travando as rotinas de relógio, mas cutucarGithub ficou

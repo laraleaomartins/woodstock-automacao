@@ -1030,3 +1030,80 @@ function limparBase(chave, confirmacao) {
     return conta;
   });
 }
+
+
+/**
+ * As subpastas que cada show tem, e para que servem hoje.
+ *
+ * Toda programação nasce com cinco subpastas, e quatro delas só eram preenchidas
+ * pelo motor de artes e pela publicação — que estão desligados. Elas continuam
+ * sendo criadas a cada inscrição nova e ficam vazias para sempre, e as antigas
+ * guardam o resultado de um trabalho que o sistema não faz mais.
+ *
+ * RECEBIDOS é a única viva: é onde ficam as fotos e a logo que a banda mandou, que
+ * é o que este painel existe para coletar.
+ */
+var PASTAS_MORTAS = ['ARTES-FEED', 'ARTES-STORIES', 'LEGENDAS', 'AGENDAMENTOS', 'EDITADAS'];
+
+/**
+ * Manda para a lixeira as subpastas que não são mais usadas.
+ *
+ * `confirmacao` precisa ser a palavra exata APAGAR AS PASTAS. Sem ela, a função só
+ * CONTA o que apagaria e não toca em nada — é o modo para olhar antes de decidir.
+ *
+ * Vai para a lixeira, e não some: o Drive guarda por 30 dias, e dá para voltar
+ * atrás. Para uma limpeza de dezenas de pastas de bandas reais, isso é a diferença
+ * entre um erro caro e um susto.
+ *
+ * O que NUNCA é tocado: a pasta RECEBIDOS de cada show, com as fotos e a logo.
+ */
+function limparPastasMortas(chave, confirmacao) {
+  exigirChave(chave);
+  var valendo = String(confirmacao) === 'APAGAR AS PASTAS';
+
+  var conta = { shows: 0, pastas: 0, arquivos: 0, porNome: {}, falhas: [] };
+  PASTAS_MORTAS.forEach(function (n) { conta.porNome[n] = { pastas: 0, arquivos: 0 }; });
+
+  linhas(ABA.PROGRAMACOES).forEach(function (p) {
+    if (!p.PastaId) return;
+    var doShow;
+    try {
+      doShow = DriveApp.getFolderById(p.PastaId);
+    } catch (e) {
+      conta.falhas.push(String(p.ID));
+      return;
+    }
+    conta.shows++;
+
+    PASTAS_MORTAS.forEach(function (nome) {
+      var achadas = doShow.getFoldersByName(nome);
+      while (achadas.hasNext()) {
+        var pasta = achadas.next();
+        var quantos = 0;
+        var arqs = pasta.getFiles();
+        while (arqs.hasNext()) { arqs.next(); quantos++; }
+
+        conta.pastas++;
+        conta.arquivos += quantos;
+        conta.porNome[nome].pastas++;
+        conta.porNome[nome].arquivos += quantos;
+
+        if (valendo) {
+          try {
+            pasta.setTrashed(true);
+          } catch (e) {
+            conta.falhas.push(String(p.ID) + '/' + nome);
+          }
+        }
+      }
+    });
+  });
+
+  if (valendo) {
+    registrar('AVISO', '', 'PASTAS_MORTAS_APAGADAS',
+      conta.pastas + ' subpasta(s) de ' + conta.shows + ' show(s), com ' +
+      conta.arquivos + ' arquivo(s), foram para a lixeira do Drive.');
+  }
+  conta.apagou = valendo;
+  return conta;
+}

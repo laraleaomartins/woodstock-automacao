@@ -172,9 +172,21 @@ function idUnico(base) {
 
 function criarPastasDaProgramacao(id) {
   var pasta = subpasta(subpasta(pastaRaiz(), 'PROGRAMACOES'), id);
-  ['RECEBIDOS', 'ARTES-FEED', 'ARTES-STORIES', 'LEGENDAS', 'AGENDAMENTOS'].forEach(function (n) {
-    subpasta(pasta, n);
-  });
+
+  // Só RECEBIDOS. As outras quatro — ARTES-FEED, ARTES-STORIES, LEGENDAS e
+  // AGENDAMENTOS — eram preenchidas pelo motor de artes e pela publicação, e os
+  // dois estão desligados. Continuavam nascendo a cada inscrição e ficavam vazias
+  // para sempre: em 30/11/2026 foram 48 subpastas de 12 shows para a lixeira, e
+  // sem esta mudança elas voltariam na próxima banda que se inscrevesse.
+  //
+  // Se o motor for religado, o próprio código que escreve nelas as cria na hora
+  // (subpasta cria quando não existe), então religar não exige mexer aqui.
+  if (MOTOR_DE_ARTES_LIGADO) {
+    ['ARTES-FEED', 'ARTES-STORIES', 'LEGENDAS', 'AGENDAMENTOS'].forEach(function (n) {
+      subpasta(pasta, n);
+    });
+  }
+  subpasta(pasta, 'RECEBIDOS');
   return pasta;
 }
 
