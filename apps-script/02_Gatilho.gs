@@ -69,9 +69,6 @@ function criarProgramacao(d, origemId, origem) {
     JSON.stringify({ recebidos: arquivos }), '', '', '', origemId, new Date()
   ]);
 
-  // Avisa a oficina na hora, em vez de esperar o ciclo dela.
-  cutucarGithub();
-
   registrar('INFO', id, 'PROGRAMACAO_CRIADA',
     d.banda + ' em ' + fmt(d.dataShow, 'dd/MM/yyyy') + ' | ' + arquivos.fotos.length +
     ' foto(s), logo=' + (arquivos.logo ? 'sim' : 'nao') + ' | modo=' + modo);
@@ -181,11 +178,6 @@ function criarPastasDaProgramacao(id) {
   //
   // Se o motor for religado, o próprio código que escreve nelas as cria na hora
   // (subpasta cria quando não existe), então religar não exige mexer aqui.
-  if (MOTOR_DE_ARTES_LIGADO) {
-    ['ARTES-FEED', 'ARTES-STORIES', 'LEGENDAS', 'AGENDAMENTOS'].forEach(function (n) {
-      subpasta(pasta, n);
-    });
-  }
   subpasta(pasta, 'RECEBIDOS');
   return pasta;
 }

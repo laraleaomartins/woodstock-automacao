@@ -233,63 +233,15 @@ function garantirGatilhos(form) {
   if (nomes.indexOf('aoReceberResposta') < 0) {
     ScriptApp.newTrigger('aoReceberResposta').forForm(form).onFormSubmit().create();
   }
-  // Os gatilhos do motor (gerar arte, publicar, renovar o token) só voltam quando
-  // MOTOR_DE_ARTES_LIGADO for true. Com ele desligado eles são APAGADOS, e não só
-  // ignorados: um gatilho que acorda o script de 15 em 15 minutos para não fazer
-  // nada gasta o orçamento diário de execuções da conta gratuita à toa.
-  if (MOTOR_DE_ARTES_LIGADO) {
-    if (nomes.indexOf('rotinaArtes') < 0) {
-      ScriptApp.newTrigger('rotinaArtes').timeBased().everyMinutes(15).create();
-    }
-    if (nomes.indexOf('rotinaPublicacao') < 0) {
-      ScriptApp.newTrigger('rotinaPublicacao').timeBased().everyMinutes(15).create();
-    }
-    if (nomes.indexOf('rotinaRenovarToken') < 0) {
-      ScriptApp.newTrigger('rotinaRenovarToken').timeBased().everyDays(1).atHour(4).create();
-    }
-  } else {
-    desligarGatilhosDoMotor();
-  }
-}
-
-/**
- * Manda para o seu e-mail os endereços e a chave de acesso.
- * Vai por e-mail de propósito: a chave do painel é secreta e não deve passar por
- * conversa, mensagem nem arquivo de projeto.
- */
-function enviarAcessos() {
-  var url = ScriptApp.getService().getUrl();
-  var form = segredo('FORM_ID') ? FormApp.openById(segredo('FORM_ID')) : null;
-  var corpo = [
-    'Os acessos do sistema de automação do Woodstock.',
-    '',
-    'PAINEL (guarde este link; a chave está nele):',
-    url ? url + '?chave=' + segredo('API_TOKEN') : '(painel ainda não publicado)',
-    '',
-    'PLANILHA DE CONTROLE:',
-    planilhaControle().getUrl(),
-    '',
-    'PASTA NO DRIVE:',
-    'https://drive.google.com/drive/folders/' + segredo('PASTA_RAIZ_ID'),
-    '',
-    'LINK PARA AS BANDAS (é este que você divulga):',
-    linkDeInscricao() || '(painel ainda não publicado)',
-    '',
-    form ? 'Formulário antigo do Google (não use; não aceita anexo nesta conta):\n'
-      + form.getPublishedUrl() : '',
-    '',
-    'CHAVE DA PONTE COM O GITHUB (vai ser pedida na próxima etapa):',
-    segredo('API_TOKEN'),
-    '',
-    'Qualquer pessoa com o link do painel entra nele. Não repasse.'
-  ].join('\n');
-
-  MailApp.sendEmail({
-    to: destinatario(),
-    subject: '[Woodstock] Acessos do sistema',
-    body: corpo
+  // Gatilhos do motor de artes, se tiverem sobrado de instalação antiga: eles
+  // acordavam o script de 15 em 15 minutos, e o código que eles chamavam não
+  // existe mais. Um gatilho órfão gasta o orçamento diário de execuções da conta
+  // gratuita à toa, e enche o log de erro.
+  ['rotinaArtes', 'rotinaPublicacao', 'rotinaRenovarToken'].forEach(function (antigo) {
+    existentes.forEach(function (t) {
+      if (t.getHandlerFunction() === antigo) ScriptApp.deleteTrigger(t);
+    });
   });
-  return 'Enviado para ' + destinatario();
 }
 
 /** Mostra no log o endereço do painel e a senha da ponte com o GitHub. */
@@ -301,84 +253,4 @@ function mostrarTokenDaApi() {
 }
 
 /** Guarda as credenciais do Instagram. Chame uma vez, pelo editor. */
-/**
- * Guarda o acesso ao Instagram. Só precisa do token de longa duração: o identificador
- * da conta o próprio sistema descobre, e a renovação não usa chave secreta.
- */
-function configurarInstagram(token, idDoNegocio, idDaConta) {
-  var t = String(token || '').trim();
-  if (idDoNegocio) definirSegredo('BUSINESS_ID', String(idDoNegocio).trim());
-  if (t.length < 30) throw new Error('Token vazio ou curto demais.');
-  definirSegredo('IG_TOKEN', t);
-  var conta = descobrirContaInstagram(idDaConta);
-  definirSegredo('IG_TOKEN_RENOVADO_EM', new Date().toISOString());
-  registrar('INFO', '', 'CREDENCIAIS_IG', 'Acesso ao Instagram guardado (@' + conta.username + ').');
-  return 'Conectado a @' + conta.username + '. A trava PUBLICAR_DE_VERDADE segue em ' +
-    cfg('PUBLICAR_DE_VERDADE') + '.';
-}
 
-/**
- * Troca a frequência com que o sistema confere a fila de publicação.
- * Fora de teste o normal é 15 minutos; durante um teste rápido, 1 minuto.
- */
-function frequenciaDaPublicacao(minutos) {
-  var n = Number(minutos) || 15;
-  ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (t.getHandlerFunction() === 'rotinaPublicacao') ScriptApp.deleteTrigger(t);
-  });
-  ScriptApp.newTrigger('rotinaPublicacao').timeBased().everyMinutes(n).create();
-  registrar('INFO', '', 'FREQUENCIA_PUBLICACAO', 'A fila passa a ser conferida a cada ' + n + ' min.');
-  return 'Conferindo a fila a cada ' + n + ' minutos.';
-}
-
-/** Guarda a credencial que permite ao Google avisar o GitHub na hora. */
-function configurarGithub(token, repositorio) {
-  definirSegredo('GITHUB_TOKEN', String(token || '').trim());
-  definirSegredo('GITHUB_REPO', String(repositorio || '').trim());
-  var antes = linhas(ABA.LOGS).length;
-  cutucarGithub();
-  var depois = linhas(ABA.LOGS);
-  var ultimo = depois.length > antes ? String(depois[depois.length - 1].Evento) : '(nada a disparar)';
-  registrar('INFO', '', 'CREDENCIAL_GITHUB', 'Credencial do GitHub guardada para ' + repositorio);
-  return 'Guardada. Resultado do primeiro aviso: ' + ultimo;
-}
-
-/**
- * Dispara a oficina agora, sem esperar ciclo nenhum.
- *
- * Devolve o que REALMENTE aconteceu. A versão antiga respondia "Pedido enviado ao
- * GitHub" sempre, até quando não havia nada na fila e nada era enviado — e aí quem
- * pediu ficava esperando uma execução que nunca ia existir, sem saber por quê.
- */
-function dispararOficina() {
-  var pendentes = linhas(ABA.PROGRAMACOES).filter(function (p) {
-    return p.Situacao === SIT.AGUARDANDO_ARTES;
-  }).length;
-  if (!pendentes) {
-    return 'Nada na fila: nenhuma programação esperando arte, então não chamei a oficina.';
-  }
-  cutucarGithub();
-  return pendentes + ' programação(ões) na fila; a oficina foi chamada.';
-}
-
-/**
- * Devolve à fila, na hora, o que estiver travado em produção — sem esperar os 45
- * minutos do vigia. Serve para quando já se sabe que a oficina caiu, em vez de
- * ficar olhando "gerando artes" sem poder fazer nada.
- */
-function destravarProducao() {
-  var soltas = [];
-  linhas(ABA.PROGRAMACOES).forEach(function (p) {
-    if (p.Situacao !== SIT.GERANDO_ARTES) return;
-    gravarCampos(ABA.PROGRAMACOES, p._linha, {
-      Situacao: SIT.AGUARDANDO_ARTES,
-      Erro: 'Destravada à mão e devolvida para a fila.'
-    });
-    registrar('AVISO', p.ID, 'DESTRAVADA_A_MAO', 'Voltou para a fila por pedido.');
-    soltas.push(String(p.ID));
-  });
-  if (soltas.length) cutucarGithub();
-  return soltas.length
-    ? soltas.length + ' programação(ões) voltaram para a fila: ' + soltas.join(', ')
-    : 'Nenhuma programação estava travada em produção.';
-}

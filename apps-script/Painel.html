@@ -24,10 +24,6 @@
   .e-ERRO_ARTES,.e-FALHA,.e-REPROVADA{background:#430f12;color:#ff8d95;border-color:#7a1a20}
   .e-CANCELADA,.e-CANCELADO,.e-PAUSADA,.e-PAUSADO{background:#2a2a2a;color:#bbb}
   .e-AGUARDANDO_ARTES,.e-GERANDO_ARTES,.e-AGENDADO{background:#0f2a43;color:#8fc6ff;border-color:#1b4e7a}
-  .artes{display:flex;gap:8px;overflow-x:auto;margin-top:12px;padding-bottom:4px}
-  .artes figure{flex:0 0 auto;width:104px}
-  .artes img{width:104px;border-radius:6px;border:1px solid var(--borda);display:block;background:#000}
-  .artes figcaption{font-size:11px;color:var(--fraco);text-align:center;margin-top:4px}
   .acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
   /* Cada filtro é uma caixa fechada, com o nome em cima e o seu próprio botão de
      limpar: assim nenhum parece continuação do outro, e dá para usar um sozinho. */
@@ -119,10 +115,6 @@
   /* As artes têm formatos diferentes (feed é mais quadrado, story é mais alto), e
      alinhadas pelo topo a fileira ficava serrilhada. Altura igual para todas, e a
      largura acompanha: cada uma continua com a sua proporção. */
-  .artes figure{width:auto}
-  .artes img{width:auto;height:150px;max-width:140px;object-fit:contain}
-  .artes .escolher{display:flex;align-items:center;gap:5px;font-size:11px;
-    color:var(--fraco);margin-bottom:4px}
   .b.risco{background:transparent;border-color:#7a1a20;color:#ff8d95}
   .b.risco:hover{background:#2e0c0f}
   .b:disabled{opacity:.45;cursor:not-allowed}
@@ -289,7 +281,6 @@
   .foto .acoesFoto{display:flex;flex-wrap:wrap;gap:4px}
   .foto .acoesFoto button{font-size:10px;padding:3px 7px}
   .usando{font-size:10px;color:var(--fraco)}
-  .artes .refaz{display:block;width:100%;margin-top:4px;font-size:11px;padding:3px 0}
   .filtros input[type=search]{width:230px;background:#000;color:var(--texto);
     border:1px solid var(--borda);border-radius:7px;padding:8px 12px;font-size:13px}
   .filtros input[type=date]{background:#000;color:var(--texto);border:1px solid var(--borda);
@@ -544,7 +535,6 @@ function acharPrograma(id){
     return x.id === id;
   })[0];
 }
-
 
 function carregar(){
   google.script.run.withSuccessHandler(function(d){ dados = d; desenhar(); })
@@ -1076,7 +1066,6 @@ function baixarBase64(arquivo){
   setTimeout(function(){ URL.revokeObjectURL(url); }, 30000);
 }
 
-
 /**
  * As ações simples do cartão, todas por aqui.
  *
@@ -1104,14 +1093,6 @@ function acao(botao, fn, id){
   }
   chamar(fn, [id], null, fn + '|' + id, botao);
 }
-
-function trocarModo(seletor, id){
-  seletor.disabled = true;
-  chamar('painelDefinirModo', [id, seletor.value], null, 'modo|' + id);
-}
-
-
-
 
 /**
  * Excluir uma inscrição de vez: some do painel, a linha sai da planilha e a pasta
@@ -1201,12 +1182,6 @@ function baixarRelatorioDoIntervalo(botao){
 // Refazer não repete: cada pedido tenta um tratamento diferente do anterior,
 // porque o recorte é determinístico e repetir daria a mesma arte.
 
-
-function opt(v,r,atual){ return '<option value="'+v+'"'+(atual===v?' selected':'')+'>'+r+'</option>'; }
-
-
-
-
 // ------------------------------------------------- fotos enviadas pela banda
 
 // As miniaturas, buscadas depois que a tela já apareceu.
@@ -1267,11 +1242,6 @@ function carregarPrevias(){
 // Depois de trocar ou desfazer uma foto, o que estava guardado daquela banda não
 // vale mais: a imagem mudou. Sem isto o painel mostraria a foto antiga com ar de
 // atual, que é o pior tipo de erro — parece ter funcionado.
-function esquecerPrevias(id){
-  Object.keys(previasGuardadas).forEach(function(k){
-    if (k.indexOf(id + '|') === 0) delete previasGuardadas[k];
-  });
-}
 
 // No lugar da imagem que não veio, um aviso em texto — e não o quadrado de imagem
 // quebrada, que não diz nada a quem olha.
@@ -1319,30 +1289,8 @@ var QUEBRA = String.fromCharCode(10);
 var LADO_MINIMO = 600;
 var MB_MAXIMO = 15;
 
-
 // Ver antes de confirmar: a troca muda o que vai para a arte, e vale conferir que
 // é mesmo a imagem certa — sobretudo quando se editou várias.
-
-
-
-function fecharJanela(){ document.getElementById('janela').close(); }
-
-function salvarLegendas(id){
-  var textos = {};
-  ['A','B','C'].forEach(function(o){
-    var campo = document.getElementById('leg'+o);
-    if (campo) textos[o] = campo.value;
-  });
-  google.script.run
-    .withSuccessHandler(function(trocadas){
-      document.getElementById('janela').close();
-      recado('Legendas salvas' +
-        (trocadas ? ' e ' + trocadas + ' publicação(ões) na fila atualizadas.' : '.'), 6000);
-      carregar();
-    })
-    .withFailureHandler(function(e){ recado('Não consegui salvar: ' + e.message, 9000); })
-    .painelSalvarLegendas(CHAVE, id, textos);
-}
 
 function desenharAgenda(){
   // Era o calendário das publicações do Instagram. Sem publicação, aquela lista
@@ -1373,11 +1321,6 @@ function desenharAgenda(){
         '<td>' + esc(p.banda) + '</td>' +
         '<td class="meta">' + esc(p.recebidoEm || '—') + '</td></tr>';
     }).join('') + '</tbody></table></div>';
-}
-
-
-function salvarCfg(chave){
-  chamar('painelDefinirConfig', [chave, document.getElementById('c_'+chave).value]);
 }
 
 function desenharHistorico(){

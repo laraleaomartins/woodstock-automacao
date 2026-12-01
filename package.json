@@ -1,5 +1,6 @@
 {
   "dependencies": {
-    "@google/clasp": "^3.4.1"
+    "@google/clasp": "^3.4.1",
+    "playwright": "^1.62.0"
   }
 }

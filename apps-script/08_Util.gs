@@ -301,11 +301,6 @@ function paraHora(valor) {
   return { h: h, min: min };
 }
 
-/** Junta data e hora num instante só. */
-function instante(data, hora) {
-  return new Date(data.getFullYear(), data.getMonth(), data.getDate(), hora.h, hora.min, 0, 0);
-}
-
 function fmt(data, padrao) {
   return Utilities.formatDate(data, TZ, padrao);
 }

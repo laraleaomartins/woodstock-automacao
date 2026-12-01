@@ -206,8 +206,3 @@ function segurarEnxurrada() {
   return true;
 }
 
-/** O link que vai para as bandas. */
-function linkDeInscricao() {
-  var url = ScriptApp.getService().getUrl();
-  return url ? url + '?inscricao=1' : '';
-}

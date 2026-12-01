@@ -120,61 +120,6 @@ function painelCarregar(chave) {
   return { programacoes: progs, agendamentos: ags, config: conf, logs: logs, estado: estadoDoSistema() };
 }
 
-/**
- * Aprova a programação, publicando só as peças marcadas.
- *
- * Sem marcação nenhuma, aprova tudo — que é como funcionava antes e continua sendo
- * o caminho normal. Marcando, só o que foi marcado vai para o calendário: se uma
- * das seis peças saiu torta, ela fica de fora e as outras cinco seguem, em vez de
- * reprovar a banda inteira por causa de uma arte.
- */
-function painelAprovar(chave, id, pecas) {
-  exigirChave(chave);
-  return aprovarProgramacao(id, pecas);
-}
-
-/**
- * Junta as artes de uma banda num arquivo .zip só, para baixar de uma vez.
- *
- * As artes são buscadas do endereço público, e não do Drive: é o mesmo arquivo que
- * o Instagram recebeu, e não depende de a cópia para o Drive ter dado certo.
- */
-function painelBaixarArtes(chave, id) {
-  exigirChave(chave);
-  var prog = acharProgramacao(id);
-  if (!prog) throw new Error('Programação não encontrada.');
-
-  var artes = {};
-  try { artes = JSON.parse(prog.Artes || '{}'); } catch (x) { artes = {}; }
-
-  var arquivos = [];
-  var falhas = [];
-  ['FEED', 'STORY'].forEach(function (canal) {
-    Object.keys(artes[canal] || {}).sort().forEach(function (opcao) {
-      var nome = id + '_OPCAO-' + opcao + '_' + (canal === 'FEED' ? 'feed' : 'story') + '.jpg';
-      try {
-        var r = UrlFetchApp.fetch(artes[canal][opcao], { muteHttpExceptions: true });
-        if (r.getResponseCode() !== 200) throw new Error('resposta ' + r.getResponseCode());
-        arquivos.push(r.getBlob().setName(nome));
-      } catch (e) {
-        falhas.push(nome + ' (' + e.message + ')');
-      }
-    });
-  });
-
-  if (!arquivos.length) {
-    throw new Error('Não consegui baixar nenhuma arte desta banda.' +
-      (falhas.length ? ' Motivo: ' + falhas[0] : ''));
-  }
-  var zip = Utilities.zip(arquivos, id + '_artes.zip');
-  return {
-    nome: zip.getName(),
-    tipo: 'application/zip',
-    conteudo: Utilities.base64Encode(zip.getBytes()),
-    quantas: arquivos.length,
-    falhas: falhas
-  };
-}
 // Largura da miniatura dentro do PDF, em pixels. É o que decide o peso do arquivo:
 // cada arte vai embutida dentro dele, porque um PDF que aponta para imagens na
 // internet aparece vazio para quem abrir sem conexão — ou no dia em que o endereço
@@ -513,7 +458,6 @@ function folhaInteira(corpo) {
     '</style></head><body>' + corpo + '</body></html>';
 }
 
-
 /**
  * A logo do bar na capa, embutida no arquivo.
  *
@@ -555,22 +499,6 @@ function marcaDaCapa(progs) {
 function rodape(ate) {
   return '<p class="rodape">Woodstock Rock Bar · prestação de contas · ' +
     fmt(ate, 'MM/yyyy') + '</p>';
-}
-
-/**
- * Deixa os avisos da produção legíveis para quem não escreveu o sistema.
- *
- * Eles carregam medições cruas — {'bordas': {'visivel': 0.514, 'buracos': 0.0}} —
- * que servem para investigar um defeito e não dizem nada a quem lê um relatório de
- * prestação de contas. O recado fica; a conta sai.
- */
-function avisosLegiveis(texto) {
-  return String(texto || '')
-    .replace(/\s*\(medidas:[^)]*\)/g, '')
-    .replace(/\s*\(medida [^)]*\)/g, '')
-    .replace(/\s*\(\{[^}]*\}\)/g, '')
-    .replace(/\s*\|\s*/g, ' · ')
-    .trim();
 }
 
 /**
@@ -669,56 +597,8 @@ function estiloDoRelatorio() {
       'border-top:1px solid #ece4dd;padding-top:5px}';
 }
 
-/**
- * Guarda as legendas reescritas à mão e, se as publicações já estiverem na fila,
- * troca o texto delas também.
- *
- * Essa segunda parte é o ponto delicado: a legenda é COPIADA para a linha de cada
- * publicação na hora de agendar. Guardar só na programação faria o painel mostrar
- * o texto novo e o Instagram receber o antigo — o pior tipo de erro, porque parece
- * que funcionou. Publicação que já saiu não é mexida: lá o texto já está no ar.
- */
-function painelSalvarLegendas(chave, id, textos) {
-  exigirChave(chave);
-  var prog = acharProgramacao(id);
-  if (!prog) throw new Error('Programação não encontrada.');
-
-  var atuais = {};
-  try { atuais = JSON.parse(prog.Legendas || '{}'); } catch (x) { atuais = {}; }
-  ['A', 'B', 'C'].forEach(function (opcao) {
-    if (textos && typeof textos[opcao] === 'string') {
-      atuais[opcao] = String(textos[opcao]).slice(0, 2200);
-    }
-  });
-  gravarCampos(ABA.PROGRAMACOES, prog._linha, { Legendas: JSON.stringify(atuais) });
-
-  var trocadas = 0;
-  linhas(ABA.AGENDAMENTOS).forEach(function (a) {
-    if (String(a.ProgramacaoId) !== String(id)) return;
-    if (String(a.Canal) !== 'FEED') return;          // story não leva legenda
-    if (String(a.Situacao) !== SIT_POST.AGENDADO) return;
-    var novo = atuais[String(a.Opcao)];
-    if (novo == null || String(a.Legenda) === novo) return;
-    gravarCampos(ABA.AGENDAMENTOS, a._linha, { Legenda: novo });
-    trocadas++;
-  });
-
-  registrar('INFO', id, 'LEGENDAS_EDITADAS',
-    'Legendas reescritas à mão' + (trocadas ? '; ' + trocadas + ' publicação(ões) na fila atualizadas' : ''));
-  return trocadas;
-}
-
 function painelReprovar(chave, id, motivo) { exigirChave(chave); return reprovarProgramacao(id, motivo); }
-function painelRefazer(chave, id, peca) { exigirChave(chave); return refazerArtes(id, peca); }
-function painelPausar(chave, id) { exigirChave(chave); return pausarProgramacao(id); }
-function painelRetomar(chave, id) { exigirChave(chave); return retomarProgramacao(id); }
 function painelCancelar(chave, id) { exigirChave(chave); return cancelarProgramacao(id); }
-function painelRecalcular(chave, id) { exigirChave(chave); return recalcularProgramacao(id); }
-
-function painelAlterarShow(chave, id, data, hora) {
-  exigirChave(chave);
-  return alterarShow(id, data, hora);
-}
 
 /**
  * Corrige UM dado da ficha da banda, pelo botão "editar" ao lado dele no painel.
@@ -1031,32 +911,6 @@ function painelDefinirLinkDasArtes(chave, link) {
   return { link: limpo };
 }
 
-function painelDefinirConfig(chave, nome, valor) {
-  exigirChave(chave);
-  definirCfg(nome, valor);
-  registrar('INFO', '', 'CONFIG_ALTERADA', nome + ' = ' + valor);
-  return true;
-}
-
-function painelDefinirModo(chave, id, modo) {
-  exigirChave(chave);
-  var prog = acharProgramacao(id);
-  if (!prog) throw new Error('Programação não encontrada.');
-  gravarCampo(ABA.PROGRAMACOES, prog._linha, 'Modo', modo);
-  registrar('INFO', id, 'MODO_ALTERADO', modo);
-  return true;
-}
-
-function painelCancelarPost(chave, postId) {
-  exigirChave(chave);
-  var post = acharPost(postId);
-  if (!post) throw new Error('Publicação não encontrada.');
-  gravarCampo(ABA.AGENDAMENTOS, post._linha, 'Situacao', SIT_POST.CANCELADO);
-  registrar('INFO', post.ProgramacaoId, 'POST_CANCELADO', postId);
-  return true;
-}
-
-
 /**
  * Apaga TODOS os dados das bandas, para o sistema começar do zero.
  *
@@ -1118,7 +972,6 @@ function limparBase(chave, confirmacao) {
     return conta;
   });
 }
-
 
 /**
  * As subpastas que cada show tem, e para que servem hoje.

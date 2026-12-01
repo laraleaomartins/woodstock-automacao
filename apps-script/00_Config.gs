@@ -53,33 +53,11 @@ var SIT_POST = {
  */
 var CONFIG_PADRAO = [
   ['MODO_OPERACAO', 'APROVACAO',
-   'AUTOMATICO publica sozinho. APROVACAO espera você aprovar as artes no painel.'],
-  ['ANTECEDENCIA_DIAS', '2',
-   'Quantos dias antes do show a divulgação começa.'],
-  ['INTERVALO_FEED_HORAS', '5',
-   'Horas de distância entre um post de feed e o seguinte.'],
-  ['INTERVALO_STORIES_HORAS', '5',
-   'Horas de distância entre um story e o seguinte.'],
-  ['HORARIO_INICIAL', '08:00',
-   'Mais cedo que isso o sistema não publica.'],
-  ['HORARIO_LIMITE', '23:00',
-   'Mais tarde que isso o sistema não publica.'],
-  ['FEED_ATIVO', 'SIM',
-   'SIM/NAO — desligue para parar de agendar posts de feed.'],
-  ['STORIES_ATIVO', 'SIM',
-   'SIM/NAO — desligue para parar de agendar stories.'],
-  ['PUBLICAR_DE_VERDADE', 'NAO',
-   'TRAVA DE SEGURANÇA. Com NAO o sistema faz tudo menos enviar ao Instagram (registra como SIMULADO). Só mude para SIM quando quiser publicar mesmo.'],
+   'Como cada inscrição nova nasce. O painel mostra e deixa mudar, uma a uma.'],
   ['PERFIL_OFICIAL', '@woodstockrockbar',
-   'Perfil do bar citado no formulário e nas legendas.'],
+   'Perfil do bar citado na página de inscrição.'],
   ['EMAIL_NOTIFICACAO', '',
    'Para onde vão os avisos. Em branco usa o e-mail dono da planilha.'],
-  ['CONVITE_COLAB', 'SIM',
-   'SIM/NAO — tentar convidar a banda como colaboradora do post de feed.'],
-  ['NAO_PUBLICAR_APOS_SHOW', 'SIM',
-   'SIM/NAO — proíbe publicar depois do horário de início do show.'],
-  ['MAX_TENTATIVAS', '3',
-   'Quantas vezes o sistema tenta de novo quando uma publicação falha.'],
   ['LINK_DRIVE_ARTES', '',
    'Link da pasta do Drive onde as artes prontas ficam. Aparece na página de inscrição, no alto e na tela de "inscrição recebida". Em branco, nada é mostrado.']
 ];
@@ -114,9 +92,6 @@ function cfg(chave) {
   }
   return '';
 }
-
-function cfgNum(chave) { return Number(cfg(chave)); }
-function cfgSim(chave) { return String(cfg(chave)).toUpperCase() === 'SIM'; }
 
 function definirCfg(chave, valor) {
   var planilha = aba(ABA.CONFIG);
@@ -156,54 +131,4 @@ function linkDasArtes() {
 
 function definirSegredo(chave, valor) {
   PropertiesService.getScriptProperties().setProperty(chave, valor);
-}
-
-
-/**
- * A chave geral do motor de artes e publicação.
- *
- * Em 12/11/2026 o sistema deixou de gerar arte e de publicar no Instagram: passou a
- * ser um painel de coleta, e o trabalho de arte é feito fora. Nada disso foi apagado
- * — o motor continua inteiro no lugar, e esta é a chave que o desliga.
- *
- * O que ela desliga, quando está em false:
- *   - as rotinas de 15 minutos que geravam arte e publicavam;
- *   - a renovação do token do Instagram;
- *   - as ações da porta de entrada que mandavam trabalho para a oficina;
- *   - os botões de arte e publicação no painel.
- *
- * O que ela NÃO desliga, de propósito: receber inscrição, guardar as fotos, o
- * painel, baixar fotos e os relatórios. É isso que o sistema é hoje.
- *
- * PARA RELIGAR: ponha true aqui, rode instalar() de novo para recriar os gatilhos
- * (eles foram apagados ao desligar) e reative o fluxo "Produzir artes" na aba
- * Actions do GitHub. Nenhuma linha do motor precisa ser reescrita.
- */
-var MOTOR_DE_ARTES_LIGADO = false;
-
-/**
- * Apaga os gatilhos do motor, deixando os que o painel de coleta usa.
- *
- * Desligar pela chave acima impede o trabalho de acontecer, mas o gatilho continuaria
- * acordando o script de 15 em 15 minutos para não fazer nada — gastando o orçamento
- * diário de execuções da conta gratuita à toa. Então os gatilhos saem de verdade.
- *
- * Roda sozinha na instalação. Para desligar num sistema já instalado, rode esta
- * função uma vez pelo editor do Apps Script.
- */
-function desligarGatilhosDoMotor() {
-  var doMotor = ['rotinaArtes', 'rotinaPublicacao', 'rotinaRenovarToken'];
-  var apagados = [];
-  ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (doMotor.indexOf(t.getHandlerFunction()) >= 0) {
-      ScriptApp.deleteTrigger(t);
-      apagados.push(t.getHandlerFunction());
-    }
-  });
-  var texto = apagados.length
-    ? 'Gatilhos do motor apagados: ' + apagados.join(', ')
-    : 'Nenhum gatilho do motor estava ativo.';
-  registrar('INFO', '', 'MOTOR_DESLIGADO', texto);
-  console.log(texto);
-  return texto;
 }

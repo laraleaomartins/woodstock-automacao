@@ -20,7 +20,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from '../gerador/node_modules/playwright/index.mjs';
+import { chromium } from 'playwright';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.join(AQUI, '..');
@@ -40,7 +40,7 @@ const embutir = (relativo, tipo) =>
 
 const LOGO = embutir('docs/marca/woodstock_vermelho.png', 'image/png');
 const fonte = (nome, arquivo) =>
-  `@font-face{font-family:'${nome}';src:url('${embutir('gerador/fonts/' + arquivo, 'font/woff2')}') format('woff2')}`;
+  `@font-face{font-family:'${nome}';src:url('${embutir('docs/marca/fontes/' + arquivo, 'font/woff2')}') format('woff2')}`;
 
 // O endereço quebrado em pedaços que cabem na linha. Endereço de Apps Script não
 // tem espaço nem hífen, e o navegador não sabe onde cortar: sem isto ele estoura
