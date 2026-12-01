@@ -64,6 +64,19 @@ deve ir para grupo nem ficar aberto numa tela que outras pessoas veem.
 
 Três abas: **Inscrições**, **Agenda dos shows** e **Histórico**.
 
+### A pasta das artes prontas
+
+Um cartão no alto do painel, com o endereço da pasta do Drive onde as artes ficam quando prontas.
+É a única coisa do painel que a banda vê.
+
+Cadastrado, ele aparece para ela em dois lugares da página de inscrição: **grande, na tela de
+"inscrição recebida"**, com o pedido de copiar e salvar e um botão que copia — é o único instante
+em que ela está com atenção inteira no que o sistema diz, porque logo depois fecha a página — e
+**discreto no alto da página**, como segunda via para quem fechou sem salvar.
+
+Em branco, a página não fala do Drive. O endereço precisa começar com `https://`: colado sem isso,
+ele abre uma página de erro no celular e a banda conclui que as artes não existem.
+
 ### Cada inscrição
 
 **A ficha**, agrupada por assunto — o show, contato, entrada, recebido. Cada dado é um bloco, e
