@@ -1469,6 +1469,52 @@ teste('O zip pode ser só das bandas inscritas num período, do dia tal até dia
   conferir(/depois da final/.test(recusou), 'data inicial depois da final é recusada com explicação');
 });
 
+teste('O link do Drive cadastrado no painel chega à página das bandas', (ctx) => {
+  // O que esta sequência guarda: o endereço das artes prontas é cadastrado num
+  // lugar só — o painel — e tem de aparecer na página que a banda abre. São dois
+  // arquivos diferentes servidos por caminhos diferentes, e já aconteceu neste
+  // projeto um valor ser salvo e a tela continuar mostrando o antigo.
+  const chave = 'chave-de-teste';
+  const pasta = 'https://drive.google.com/drive/folders/1abcDEF';
+
+  conferir(ctx.linkDasArtes() === '', 'sem nada cadastrado, não há link para mostrar');
+  let semLink = ctx.doGet({ parameter: { inscricao: '1' } })._html;
+  conferir(/var LINK_ARTES = ""/.test(semLink),
+    'e a página de inscrição abre sem falar do Drive');
+
+  ctx.painelDefinirLinkDasArtes(chave, ' ' + pasta + ' ');
+  conferir(ctx.linkDasArtes() === pasta, 'o link salvo volta sem os espaços sobrando');
+
+  const comLink = ctx.doGet({ parameter: { inscricao: '1' } })._html;
+  conferir(comLink.indexOf(JSON.stringify(pasta)) > 0,
+    'a página da banda recebe o endereço, como texto JSON');
+  conferir(/FIQUE ATENTO/.test(comLink) && /Copie e salve este link/.test(comLink),
+    'a tela de conclusão pede para copiar e salvar o link');
+  conferir(/As artes prontas ficam no Drive/.test(comLink),
+    'e o alto da página guarda a segunda via do endereço');
+
+  // Endereço sem https:// abre página de erro no celular, e a banda conclui que as
+  // artes não existem. Recusar aqui é mais barato que descobrir pelo WhatsApp.
+  let recusou = '';
+  try { ctx.painelDefinirLinkDasArtes(chave, 'drive.google.com/pasta'); } catch (e) { recusou = e.message; }
+  conferir(/https:\/\//.test(recusou), 'link sem https:// é recusado com explicação');
+  conferir(ctx.linkDasArtes() === pasta, 'e o que estava salvo continua valendo');
+
+  // Em branco é retirada, não erro: serve para quando a pasta muda de lugar.
+  ctx.painelDefinirLinkDasArtes(chave, '');
+  conferir(ctx.linkDasArtes() === '', 'em branco tira o aviso da página');
+
+  // O painel mostra o que está cadastrado lendo a CONFIG que ele já carrega.
+  ctx.painelDefinirLinkDasArtes(chave, pasta);
+  const config = ctx.painelCarregar(chave).config
+    .filter((c) => c.chave === 'LINK_DRIVE_ARTES')[0];
+  conferir(config && config.valor === pasta, 'e o painel recarrega mostrando o link atual');
+
+  let semChave = '';
+  try { ctx.painelDefinirLinkDasArtes('errada', 'https://x.com'); } catch (e) { semChave = e.message; }
+  conferir(semChave !== '', 'sem a chave do painel, ninguém troca o link');
+});
+
 teste('O código das telas abre sem erro de digitação', () => {
   // Um erro de sintaxe no script do painel deixa a tela parada em 'carregando…',
   // e nenhum teste do servidor percebe. Aconteceu numa quebra de linha que entrou

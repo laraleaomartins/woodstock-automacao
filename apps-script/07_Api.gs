@@ -21,6 +21,7 @@ function doGet(e) {
       case 'jobs':     return json({ ok: true, jobs: jobsDeArtes(Number(p.limite || 3)) });
       case 'arquivo':  return json({ ok: true, arquivo: arquivoEmBase64(p.id) });
       case 'estado':   return json({ ok: true, estado: estadoDoSistema() });
+      case 'link_artes': return json({ ok: true, link: linkDasArtes() });
       case 'diag':     return json({ ok: true, horarios: diagnosticoHorarios() });
       default:         return json({ ok: false, erro: 'ação desconhecida: ' + p.acao });
     }
@@ -107,6 +108,10 @@ function doPost(e) {
         return json({ ok: true, resultado: aprovarProgramacao(corpo.id) });
       case 'cancelar_post':
         return json({ ok: true, resultado: painelCancelarPost(corpo.chave, corpo.post_id) });
+      case 'definir_link_artes':
+        // O link da pasta do Drive que a página de inscrição mostra às bandas.
+        return json({ ok: true, resultado:
+          painelDefinirLinkDasArtes(corpo.chave, corpo.link) });
       case 'definir_config':
         return json({ ok: true, resultado: definirCfg(corpo.nome, corpo.valor) });
       case 'adiantar_post':

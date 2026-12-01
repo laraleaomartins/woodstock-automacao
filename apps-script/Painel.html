@@ -31,6 +31,20 @@
   .acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
   /* Cada filtro é uma caixa fechada, com o nome em cima e o seu próprio botão de
      limpar: assim nenhum parece continuação do outro, e dá para usar um sozinho. */
+  /* O endereço da pasta do Drive que a página de inscrição mostra às bandas.
+     Fica fora da barra de filtros, e acima dela, porque não é um filtro: é a única
+     coisa deste painel que aparece para quem se inscreve. */
+  .cartaoLink{background:var(--cinza);border:1px solid var(--borda);
+    border-left:3px solid #ffc300;border-radius:10px;padding:12px 14px;margin-bottom:14px}
+  .cartaoLink .rot{color:#fff;font-size:13.5px;font-weight:700;margin-bottom:3px}
+  .cartaoLink .explica{color:var(--fraco);font-size:12.5px;margin-bottom:9px;line-height:1.5}
+  .cartaoLink .linha{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .cartaoLink input{flex:1 1 300px;min-width:0;background:#000;color:var(--texto);
+    border:1px solid var(--borda);border-radius:8px;padding:9px 11px;font:inherit;font-size:14px}
+  .cartaoLink input:focus{outline:none;border-color:#ffc300}
+  .cartaoLink .agora{color:var(--fraco);font-size:12.5px;margin-top:8px;word-break:break-all}
+  .cartaoLink .agora a{color:#ffc300}
+
   .filtros{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:14px}
   .grupoFiltro{display:flex;flex-wrap:wrap;gap:6px;align-items:center;
     border:1px solid var(--borda);border-radius:9px;padding:8px 10px}
@@ -333,6 +347,22 @@
   <button data-aba="historico">Histórico</button>
 </nav>
 
+<!-- O lugar de cadastrar a pasta das artes prontas. Fica visível em todas as abas
+     de propósito: é a única configuração que sobrou no painel, e ela decide o que
+     a banda lê na página de inscrição. -->
+<div class="cartaoLink">
+  <div class="rot">Pasta do Drive das artes prontas</div>
+  <div class="explica">Este endereço aparece para a banda em dois lugares da página
+    de inscrição: no alto, e em letra grande na tela de "inscrição recebida", com o
+    pedido de copiar e salvar. Deixando em branco, a página não fala do Drive.</div>
+  <div class="linha">
+    <input type="url" id="linkArtes" placeholder="https://drive.google.com/drive/folders/…"
+           aria-label="link da pasta do Drive das artes prontas">
+    <button class="b" onclick="salvarLinkDasArtes(this)">Salvar</button>
+  </div>
+  <div class="agora" id="linkArtesAgora"></div>
+</div>
+
 <div id="barraFiltro" class="filtros">
   <div class="grupoFiltro">
     <span class="rotuloFiltro">Banda ou artista</span>
@@ -538,7 +568,50 @@ function desenhar(){
   // espaço continua no HTML para o dia em que o motor for religado.
   document.getElementById('trava').style.display = 'none';
 
+  desenharLinkDasArtes();
   desenharProgramacoes(); desenharAgenda(); desenharHistorico();
+}
+
+// ------------------------------------------------- a pasta das artes prontas
+
+function valorDaConfig(nome){
+  var achada = (dados.config || []).filter(function(c){ return c.chave === nome; })[0];
+  return achada ? String(achada.valor || '') : '';
+}
+
+/**
+ * Mostra o que está cadastrado hoje, e o deixa clicável.
+ *
+ * O link aparece como link, e não só dentro do campo, para poder ser conferido com
+ * um clique: endereço de pasta do Drive é longo e parecido com outro, e ler no olho
+ * não diz se ele abre a pasta certa.
+ */
+function desenharLinkDasArtes(){
+  var atual = valorDaConfig('LINK_DRIVE_ARTES');
+  var campo = document.getElementById('linkArtes');
+  // Não atropela o que está sendo digitado: recarregar a lista no meio de uma
+  // edição apagaria o endereço que a pessoa acabou de colar.
+  if (document.activeElement !== campo) campo.value = atual;
+
+  var onde = document.getElementById('linkArtesAgora');
+  if (!atual){
+    onde.innerHTML = 'Nada cadastrado — a página de inscrição não está falando do Drive.';
+    return;
+  }
+  onde.innerHTML = 'Hoje a banda vê: <a href="' + esc(atual) +
+    '" target="_blank" rel="noopener">' + esc(atual) + '</a>';
+}
+
+function salvarLinkDasArtes(botao){
+  var valor = document.getElementById('linkArtes').value.trim();
+  if (valor && !/^https:\/\/\S+$/i.test(valor)){
+    recado('O link precisa começar com https:// e não pode ter espaço. ' +
+      'Copie da barra de endereço com a pasta do Drive aberta.', 9000);
+    return;
+  }
+  if (!valor && !confirm('Salvar em branco tira o aviso do Drive da página de ' +
+      'inscrição. As bandas deixam de saber onde buscar as artes. Continuar?')) return;
+  chamar('painelDefinirLinkDasArtes', [valor], null, 'linkArtes', botao);
 }
 
 // As programações chegam do servidor já em ordem de data, da mais recente para a

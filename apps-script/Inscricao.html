@@ -49,6 +49,28 @@
     font-size:13.5px;line-height:1.5}
   .atencao b{color:#ffe9a3}
 
+  /* O link da pasta do Drive onde as artes prontas ficam.
+     Aparece em dois tamanhos: discreto no alto da página, para quem voltou aqui
+     só para pegar o endereço de novo, e grande na tela de conclusão, que é o
+     único momento em que a banda está com atenção total no que o sistema diz. */
+  .linkArtes{background:var(--cinza);border:1px solid var(--borda);
+    border-left:3px solid var(--vermelho);border-radius:8px;padding:11px 13px;
+    margin:0 0 18px;font-size:13px;color:#ddd}
+  .linkArtes b{display:block;color:#fff;font-size:13.5px;margin-bottom:5px}
+  .linkArtes a{color:#ffd96b;word-break:break-all;font-weight:600}
+  .linkArtes .menor{color:var(--fraco);font-size:12.5px;margin-top:6px}
+
+  .artesProntas{background:#3a2a00;border:2px solid #7a5c00;border-radius:12px;
+    padding:22px 18px;margin:22px 0 0;text-align:center}
+  .artesProntas .fique{color:#ffe9a3;font-size:21px;font-weight:800;line-height:1.3;
+    margin-bottom:10px}
+  .artesProntas .diz{color:#ffd96b;font-size:16px;line-height:1.5}
+  .artesProntas a.caixaLink{display:block;margin:16px 0 4px;padding:13px 12px;
+    background:#000;border:1px solid #7a5c00;border-radius:9px;color:#ffd96b;
+    font-size:17px;font-weight:700;word-break:break-all;text-decoration:none}
+  .artesProntas .salve{color:#ffe9a3;font-size:15px;font-weight:700;margin-top:14px}
+  .artesProntas button{margin-top:12px;background:#ffc300;color:#201800}
+
   /* A janela de conferência. */
   #conferencia{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.72);
     display:flex;align-items:center;justify-content:center;padding:18px}
@@ -100,6 +122,18 @@
   <h1>WOOD<span>STOCK</span> ROCK BAR</h1>
   <div class="sub">Cadastro da sua apresentação. As fotos e a logo são usadas nas artes de
     divulgação do show.</div>
+
+  <!-- O link das artes, discreto, antes do formulário. A banda vê isto na tela de
+       conclusão em letra grande; aqui é a segunda via, para quem fechou a página e
+       não salvou o endereço. Fica escondido enquanto não houver link cadastrado:
+       prometer um lugar que não existe é pior que não falar nada. -->
+  <div class="linkArtes oculto" id="linkArtesTopo">
+    <b>As artes prontas ficam no Drive.</b>
+    Quando a arte do seu show estiver pronta, ela estará nesta pasta:
+    <a id="urlArtesTopo" href="#" target="_blank" rel="noopener"></a>
+    <div class="menor">Guarde este endereço. Se perder, é só voltar nesta página e
+      copiar daqui de novo.</div>
+  </div>
 
   <form id="f" autocomplete="on">
     <!-- O AVISO EM DESTAQUE. Não é formalidade: o que for digitado aqui sai
@@ -267,6 +301,87 @@
 var PERFIL = '__PERFIL__';
 var LADO_MAXIMO = __LADO_MAXIMO__;
 document.getElementById('informativo').textContent = __INFORMATIVO__;
+
+// A pasta do Drive onde as artes prontas ficam. Vem vazia enquanto ninguém a
+// cadastrar no painel, e então a página não fala dela em lugar nenhum.
+var LINK_ARTES = __LINK_ARTES__;
+
+if (LINK_ARTES){
+  var caixaTopo = document.getElementById('linkArtesTopo');
+  var urlTopo = document.getElementById('urlArtesTopo');
+  urlTopo.href = LINK_ARTES;
+  urlTopo.textContent = LINK_ARTES;
+  caixaTopo.classList.remove('oculto');
+}
+
+/**
+ * Copia o link para a área de transferência do celular.
+ *
+ * Tem dois caminhos porque esta página roda dentro de uma moldura isolada do
+ * Google, e nela o jeito moderno de copiar é bloqueado em parte dos navegadores.
+ * O caminho antigo — um campo invisível, selecionar, copiar — funciona em todos,
+ * e é a rede de segurança. O botão nunca fica sem resposta: dando errado nos dois,
+ * ele diz para selecionar o endereço à mão.
+ */
+function copiarLinkDasArtes(botao){
+  var dizer = function(texto){
+    botao.textContent = texto;
+    setTimeout(function(){ botao.textContent = 'Copiar o link'; }, 2200);
+  };
+  var daVelha = function(){
+    try {
+      var campo = document.createElement('textarea');
+      campo.value = LINK_ARTES;
+      campo.setAttribute('readonly', '');
+      campo.style.position = 'fixed';
+      campo.style.left = '-9999px';
+      document.body.appendChild(campo);
+      campo.select();
+      campo.setSelectionRange(0, LINK_ARTES.length);
+      var deu = document.execCommand('copy');
+      document.body.removeChild(campo);
+      dizer(deu ? 'Link copiado' : 'Selecione o link acima e copie');
+    } catch (e) {
+      dizer('Selecione o link acima e copie');
+    }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(LINK_ARTES)
+      .then(function(){ dizer('Link copiado'); })
+      .catch(daVelha);
+    return;
+  }
+  daVelha();
+}
+
+/**
+ * A tela de "recebido".
+ *
+ * É o único instante em que a banda está com atenção inteira no que o sistema
+ * diz — depois daqui ela fecha a página. Então é aqui que o endereço das artes
+ * aparece em letra grande, com o pedido de copiar e salvar, e não só no alto da
+ * página, onde ninguém volta.
+ */
+function telaDeConclusao(){
+  var html =
+    '<div class="pronto"><div class="tico">✓</div>' +
+    '<h1 style="margin:14px 0 10px">Inscrição recebida</h1>' +
+    '<p class="sub">A arte de divulgação do seu show vai ser produzida. Lembre: a ' +
+    'divulgação antecipada é por sua conta, marcando ' + PERFIL + '.</p></div>';
+
+  if (!LINK_ARTES) return html;
+
+  return html +
+    '<div class="artesProntas">' +
+      '<div class="fique">FIQUE ATENTO</div>' +
+      '<div class="diz">Quando as artes do seu show estiverem prontas, elas ficarão ' +
+      'disponíveis nesta pasta do Drive:</div>' +
+      '<a class="caixaLink" href="' + LINK_ARTES + '" target="_blank" rel="noopener">' +
+      LINK_ARTES + '</a>' +
+      '<div class="salve">Copie e salve este link agora.</div>' +
+      '<button type="button" onclick="copiarLinkDasArtes(this)">Copiar o link</button>' +
+    '</div>';
+}
 
 var escolhidas = { fotos: [], logo: null };
 
@@ -475,12 +590,7 @@ function enviarDeVerdade(){
     google.script.run
       .withSuccessHandler(function(r){
         if (r && r.ok){
-          document.getElementById('tela').innerHTML =
-            '<div class="pronto"><div class="tico">✓</div>' +
-            '<h1 style="margin:14px 0 10px">Inscrição recebida</h1>' +
-            '<p class="sub">As artes de divulgação do seu show serão produzidas e o Woodstock ' +
-            'entra em contato. Lembre: a divulgação antecipada é por sua conta, marcando ' +
-            PERFIL + '.</p></div>';
+          document.getElementById('tela').innerHTML = telaDeConclusao();
           window.scrollTo(0, 0);
         } else {
           botao.disabled = false; botao.textContent = 'Enviar inscrição';

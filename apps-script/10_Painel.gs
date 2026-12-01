@@ -1004,6 +1004,33 @@ function painelExportarTudo(chave, de, ate) {
   return { bandas: progs.length, partes: partes, falhas: falhas };
 }
 
+/**
+ * Guarda o link da pasta do Drive onde as bandas buscam as artes prontas.
+ *
+ * O que ela recusa, e por quê: endereço que não comece com https://. Este link vai
+ * para a página de inscrição e é a única instrução que a banda leva embora — um
+ * "drive.google.com/..." sem o https na frente abre uma página de erro no celular,
+ * e a banda conclui que as artes não existem. Recusar aqui é mais barato que
+ * descobrir pelo WhatsApp de quem não achou o lugar.
+ *
+ * Aceita vazio: é assim que se tira o aviso da página, quando a pasta mudar de
+ * lugar e ainda não houver endereço novo para pôr.
+ */
+function painelDefinirLinkDasArtes(chave, link) {
+  exigirChave(chave);
+  var limpo = String(link || '').trim();
+
+  if (limpo && !/^https:\/\/\S+$/i.test(limpo)) {
+    throw new Error('O link precisa começar com https:// e não pode ter espaço. ' +
+      'Copie da barra de endereço do navegador, com a pasta do Drive aberta.');
+  }
+
+  definirCfg('LINK_DRIVE_ARTES', limpo);
+  registrar('INFO', '', 'LINK_ARTES_ALTERADO',
+    limpo ? 'Agora é ' + limpo : 'Link retirado da página de inscrição.');
+  return { link: limpo };
+}
+
 function painelDefinirConfig(chave, nome, valor) {
   exigirChave(chave);
   definirCfg(nome, valor);

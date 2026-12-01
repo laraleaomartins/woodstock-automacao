@@ -79,7 +79,9 @@ var CONFIG_PADRAO = [
   ['NAO_PUBLICAR_APOS_SHOW', 'SIM',
    'SIM/NAO — proíbe publicar depois do horário de início do show.'],
   ['MAX_TENTATIVAS', '3',
-   'Quantas vezes o sistema tenta de novo quando uma publicação falha.']
+   'Quantas vezes o sistema tenta de novo quando uma publicação falha.'],
+  ['LINK_DRIVE_ARTES', '',
+   'Link da pasta do Drive onde as artes prontas ficam. Aparece na página de inscrição, no alto e na tela de "inscrição recebida". Em branco, nada é mostrado.']
 ];
 
 /** Lê um valor da aba CONFIG, com o padrão como rede de segurança. */
@@ -135,6 +137,21 @@ function definirCfg(chave, valor) {
 /** Segredos ficam nas propriedades do script, nunca na planilha nem em log. */
 function segredo(chave) {
   return PropertiesService.getScriptProperties().getProperty(chave) || '';
+}
+
+/**
+ * O link da pasta do Drive onde as bandas vão buscar as artes prontas.
+ *
+ * Vive na CONFIG e não nos segredos de propósito: ele é feito para ser público —
+ * é o endereço que vai na página de inscrição, que qualquer um abre. Guardar na
+ * CONFIG é o que deixa a dona do bar trocar o link pelo painel sem mexer em código.
+ *
+ * Devolve vazio quando não há link, e a página de inscrição então não mostra nada:
+ * é melhor não prometer um lugar do que mandar a banda para um endereço quebrado.
+ */
+function linkDasArtes() {
+  var bruto = String(cfg('LINK_DRIVE_ARTES') || '').trim();
+  return /^https:\/\//i.test(bruto) ? bruto : '';
 }
 
 function definirSegredo(chave, valor) {
