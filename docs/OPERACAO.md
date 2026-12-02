@@ -56,6 +56,34 @@ a pessoa não viu o campo — e as duas coisas eram indistinguíveis. Hoje é re
 A exigência vale **só na tela de inscrição**. O formulário antigo do Google nunca teve esse
 campo, e exigir lá faria toda resposta vinda dele ser recusada.
 
+## O endereço que vai para as bandas
+
+```
+laraleaomartins.github.io/woodstock-automacao
+```
+
+É esse que entra no convite em PDF e é esse que se manda no WhatsApp. Ele abre a **mesma página**
+de inscrição, servida pelo site do bar em vez do Google.
+
+**Por que não o endereço do Google.** A página servida pelo Apps Script só abre direito para quem
+**não está logado em mais de uma conta Google**. Com duas contas, o Google reescreve o endereço
+para apontar para uma delas e devolve *"não foi possível abrir o arquivo"* — foi o que apareceu no
+celular do bar em 01/12/2026. A banda que recebe isso desiste, e ninguém fica sabendo: não chega
+inscrição e não chega reclamação.
+
+O endereço curto também cabe numa linha (o do Google tem 124 letras e quebra no WhatsApp) e pode
+ser ditado no telefone. E se um dia o endereço do sistema mudar, muda-se **um arquivo** e todo
+convite já enviado continua valendo.
+
+**Depois de mexer na página de inscrição**, publique a versão nova no site:
+
+```
+node ferramentas/publicar_pagina.mjs "<endereço do sistema, o que termina em /exec>"
+```
+
+Trocar a pasta do Drive no painel **não** exige publicar de novo: a página vai buscar os ajustes
+atuais toda vez que abre.
+
 ## O painel
 
 Um endereço só, que abre no celular também. O link completo, com a chave no fim, chega no e-mail

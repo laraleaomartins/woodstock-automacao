@@ -12,7 +12,7 @@ motor **foi apagado do código** — fica no histórico do repositório, e o por
 
 | Parte | Situação |
 |---|---|
-| Tela de inscrição das bandas | **no ar** — feita aqui dentro, sem exigir conta Google da banda |
+| Tela de inscrição das bandas | **no ar**, em `laraleaomartins.github.io/woodstock-automacao` — fora do Google, sem exigir conta de ninguém |
 | Conferência antes de enviar (dados, fotos e logo) | **no ar** |
 | Painel: ficha, correção, fotos, download | **no ar** |
 | Entrega em `.zip` (uma pasta por @ da banda) | **no ar** |

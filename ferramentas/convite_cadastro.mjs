@@ -107,8 +107,10 @@ ${fonte('OswaldB', 'oswald-latin-700-normal.woff2')}
   .botao .b1{font-family:Anton;font-size:31px;line-height:1;text-transform:uppercase}
   .botao .b2{font-family:Bebas;font-size:15px;letter-spacing:3px;margin-top:2mm;color:#4a3600}
 
-  .endereco{text-align:center;color:#949494;font-size:10.5px;line-height:1.5;
-    margin:4mm auto 0;max-width:150mm;word-break:break-all}
+  /* O endereço escrito. Ficou legível de longe quando encurtou: antes era o
+     endereço do sistema, com 124 letras embaralhadas, e só servia para copiar. */
+  .endereco{text-align:center;color:#d8d8d8;font-size:15px;line-height:1.5;
+    margin:4mm auto 0;max-width:150mm;word-break:break-all;font-family:OswaldB;font-weight:400}
   .endereco b{color:#9a9a9a;font-family:OswaldB;font-weight:400;display:block;
     font-size:9.5px;letter-spacing:1px;margin-bottom:1mm}
 
