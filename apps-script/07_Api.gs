@@ -12,6 +12,16 @@
 function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.inscricao) return paginaDeInscricao();   // página pública das bandas
+
+  // Os ajustes que a página de inscrição mostra, para quem a serve de fora do
+  // Google. NÃO pede chave de propósito: tudo aqui já aparece na própria página
+  // que qualquer um abre — o perfil do bar, o endereço da pasta das artes e as
+  // orientações de foto. Nada daqui toca em dado de banda.
+  if (p.acao === 'pagina') {
+    return json({ ok: true, perfil: cfg('PERFIL_OFICIAL'), linkArtes: linkDasArtes(),
+      ladoMaximo: LADO_MAXIMO_FOTO, informativo: TEXTO_INFORMATIVO });
+  }
+
   if (!p.acao) return paginaDoPainel(p.chave);
 
   if (!chaveValida(p.chave)) return json({ ok: false, erro: 'chave inválida' });

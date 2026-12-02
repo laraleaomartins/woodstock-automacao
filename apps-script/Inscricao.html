@@ -383,6 +383,44 @@ function telaDeConclusao(){
     '</div>';
 }
 
+/** O endereço do sistema. Vazio quando a própria página é servida por ele. */
+var ENDERECO = '__ENDERECO__';
+
+/**
+ * Manda a inscrição para o sistema, esteja a página onde estiver.
+ *
+ * SÃO DOIS CAMINHOS PORQUE A PÁGINA VIVE EM DOIS LUGARES, e isso tem um motivo
+ * que custou caro: servida pelo Google, ela só abre direito para quem não está
+ * logado em mais de uma conta Google — nesse caso o Google reescreve o endereço
+ * para apontar para uma das contas e devolve "não foi possível abrir o arquivo".
+ * Uma banda que recebe isso desiste. Servida do site do bar, não há conta nenhuma
+ * no meio: a página é de qualquer um.
+ *
+ * Dentro do Google ela continua falando por google.script.run, como sempre falou.
+ * Fora, manda os mesmos dados pela mesma porta de entrada, a que a API já usava.
+ * O servidor não distingue os dois, e valida igual nos dois casos.
+ */
+function enviarInscricao(dados, aoDarCerto, aoFalhar){
+  if (window.google && google.script && google.script.run){
+    google.script.run
+      .withSuccessHandler(aoDarCerto)
+      .withFailureHandler(aoFalhar)
+      .receberInscricao(dados);
+    return;
+  }
+  if (!ENDERECO || ENDERECO.indexOf('http') !== 0){
+    aoFalhar(new Error('Esta página não sabe para onde mandar a inscrição. ' +
+      'Avise o Woodstock.'));
+    return;
+  }
+  // Sem cabeçalho de tipo de propósito: com ele o navegador faria uma pergunta
+  // extra ao Google antes de enviar, e o Apps Script não responde essa pergunta.
+  fetch(ENDERECO, { method: 'POST', body: JSON.stringify({ acao: 'inscricao', dados: dados }) })
+    .then(function(r){ return r.json(); })
+    .then(aoDarCerto)
+    .catch(aoFalhar);
+}
+
 var escolhidas = { fotos: [], logo: null };
 
 function mostrarErro(texto){
@@ -587,21 +625,18 @@ function enviarDeVerdade(){
       fotos: prontas,
       logo: logo
     };
-    google.script.run
-      .withSuccessHandler(function(r){
-        if (r && r.ok){
-          document.getElementById('tela').innerHTML = telaDeConclusao();
-          window.scrollTo(0, 0);
-        } else {
-          botao.disabled = false; botao.textContent = 'Enviar inscrição';
-          mostrarErro('Confira: <br>• ' + ((r && r.problemas) || ['erro desconhecido']).join('<br>• '));
-        }
-      })
-      .withFailureHandler(function(e){
+    enviarInscricao(dados, function(r){
+      if (r && r.ok){
+        document.getElementById('tela').innerHTML = telaDeConclusao();
+        window.scrollTo(0, 0);
+      } else {
         botao.disabled = false; botao.textContent = 'Enviar inscrição';
-        mostrarErro('Não consegui enviar: ' + e.message);
-      })
-      .receberInscricao(dados);
+        mostrarErro('Confira: <br>• ' + ((r && r.problemas) || ['erro desconhecido']).join('<br>• '));
+      }
+    }, function(e){
+      botao.disabled = false; botao.textContent = 'Enviar inscrição';
+      mostrarErro('Não consegui enviar: ' + (e && e.message ? e.message : e));
+    });
   }).catch(function(e){
     botao.disabled = false; botao.textContent = 'Enviar inscrição';
     mostrarErro(e.message);

@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root{--preto:#0a0a0a;--vermelho:#d6121c;--cinza:#161616;--borda:#2e2e2e;--texto:#f2f2f2;--fraco:#9a9a9a}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--preto);color:var(--texto);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif;padding:20px 16px 60px}
+  .folha{max-width:560px;margin:0 auto}
+  h1{font-size:23px;letter-spacing:.5px;line-height:1.2}
+  h1 span{color:var(--vermelho)}
+  .sub{color:var(--fraco);font-size:14.5px;margin:8px 0 22px}
+  label{display:block;margin:18px 0 6px;font-weight:600;font-size:14.5px}
+  label .op{font-weight:400;color:var(--fraco)}
+  .dica{color:var(--fraco);font-size:13px;margin:4px 0 0}
+  input[type=text],input[type=tel],input[type=date],input[type=time]{width:100%;background:#000;color:var(--texto);border:1px solid var(--borda);border-radius:8px;padding:11px 12px;font:inherit;font-size:16px}
+  input:focus{outline:none;border-color:var(--vermelho)}
+  .arquivo{border:1.5px dashed var(--borda);border-radius:10px;padding:16px;text-align:center;background:var(--cinza);cursor:pointer}
+  .arquivo:hover{border-color:var(--vermelho)}
+  .arquivo input{display:none}
+  .arquivo .rot{color:var(--fraco);font-size:14px}
+  .previas{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .previas img{height:84px;border-radius:6px;border:1px solid var(--borda);background:#000}
+  /* O guia das fotos. Fica antes do campo de envio, destacado o bastante para ser
+     lido e discreto o bastante para não competir com o formulário. */
+  .guia{background:var(--cinza);border:1px solid var(--borda);border-radius:10px;
+    padding:14px 16px;margin:18px 0 6px;font-size:13px;color:#ddd}
+  .guia b{display:block;color:#fff;font-size:14px;margin-bottom:8px}
+  .guia ul{margin:0;padding-left:18px}
+  .guia li{margin:5px 0;line-height:1.45}
+  .guia .porque{margin-top:10px;color:var(--fraco);font-size:12.5px}
+  .aviso{background:var(--cinza);border:1px solid var(--borda);border-left:3px solid var(--vermelho);border-radius:8px;padding:14px;margin:26px 0 0;font-size:13.5px;color:#ddd;white-space:pre-wrap}
+  .confirma{display:flex;gap:10px;align-items:flex-start;margin:16px 0 0;font-size:14.5px}
+  .confirma input{margin-top:3px;width:18px;height:18px;accent-color:var(--vermelho)}
+  button{width:100%;margin-top:26px;background:var(--vermelho);color:#fff;border:0;border-radius:9px;padding:15px;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .erro{background:#430f12;border:1px solid #7a1a20;color:#ff9aa1;border-radius:8px;padding:12px;margin-top:16px;font-size:14px;display:none}
+  .pronto{text-align:center;padding:40px 10px}
+  .pronto .tico{font-size:46px;color:var(--vermelho)}
+  .escondido{position:absolute;left:-9999px}
+  .oculto{display:none}
+
+  /* O aviso de conferir. Destacado porque o erro que ele previne não tem conserto
+     barato: a arte sai com o que foi digitado, e o engano só aparece depois de
+     pronta e publicada. */
+  .atencao{background:#3a2a00;border:1px solid #7a5c00;color:#ffd96b;
+    border-left-width:4px;border-radius:8px;padding:12px 14px;margin-bottom:16px;
+    font-size:13.5px;line-height:1.5}
+  .atencao b{color:#ffe9a3}
+
+  /* O link da pasta do Drive onde as artes prontas ficam.
+     Aparece em dois tamanhos: discreto no alto da página, para quem voltou aqui
+     só para pegar o endereço de novo, e grande na tela de conclusão, que é o
+     único momento em que a banda está com atenção total no que o sistema diz. */
+  .linkArtes{background:var(--cinza);border:1px solid var(--borda);
+    border-left:3px solid var(--vermelho);border-radius:8px;padding:11px 13px;
+    margin:0 0 18px;font-size:13px;color:#ddd}
+  .linkArtes b{display:block;color:#fff;font-size:13.5px;margin-bottom:5px}
+  .linkArtes a{color:#ffd96b;word-break:break-all;font-weight:600}
+  .linkArtes .menor{color:var(--fraco);font-size:12.5px;margin-top:6px}
+
+  .artesProntas{background:#3a2a00;border:2px solid #7a5c00;border-radius:12px;
+    padding:22px 18px;margin:22px 0 0;text-align:center}
+  .artesProntas .fique{color:#ffe9a3;font-size:21px;font-weight:800;line-height:1.3;
+    margin-bottom:10px}
+  .artesProntas .diz{color:#ffd96b;font-size:16px;line-height:1.5}
+  .artesProntas a.caixaLink{display:block;margin:16px 0 4px;padding:13px 12px;
+    background:#000;border:1px solid #7a5c00;border-radius:9px;color:#ffd96b;
+    font-size:17px;font-weight:700;word-break:break-all;text-decoration:none}
+  .artesProntas .salve{color:#ffe9a3;font-size:15px;font-weight:700;margin-top:14px}
+  .artesProntas button{margin-top:12px;background:#ffc300;color:#201800}
+
+  /* A janela de conferência. */
+  #conferencia{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.72);
+    display:flex;align-items:center;justify-content:center;padding:18px}
+  #conferencia.oculto{display:none}
+  .caixaConf{width:100%;max-width:460px;max-height:88vh;overflow:auto;
+    background:var(--cinza,#1b1b1b);border:1px solid var(--borda,#2e2e2e);
+    border-radius:14px;padding:20px}
+  .caixaConf h2{font-size:19px;margin:0 0 4px}
+  .subConf{color:var(--fraco,#9a9a9a);font-size:13px;margin:0 0 14px}
+  .linhaConf{display:flex;gap:12px;padding:9px 0;
+    border-bottom:1px solid rgba(255,255,255,.07)}
+  .linhaConf:last-of-type{border-bottom:0}
+  .rotConf{flex:0 0 108px;font-size:11px;letter-spacing:.7px;text-transform:uppercase;
+    color:var(--fraco,#9a9a9a);padding-top:2px}
+  .valConf{flex:1;font-size:14.5px;line-height:1.35;overflow-wrap:anywhere}
+  .linhaConf.vazia .valConf{color:var(--fraco,#9a9a9a);font-style:italic}
+  /* As imagens da conferência. É onde se descobre que a foto escolhida não é a
+     que se pensava — nenhuma contagem mostraria isso. */
+  .blocoConf,.blocoImgs{margin:16px 0 8px;display:block}
+  .imagensConf{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));
+    gap:8px}
+  .imgConf{margin:0;border:1px solid var(--borda,#2e2e2e);border-radius:9px;
+    overflow:hidden;background:#0f0f0f;position:relative}
+  .imgConf img{width:100%;height:92px;object-fit:cover;display:block;background:#161616}
+  .imgConf figcaption{font-size:10px;color:var(--fraco,#9a9a9a);padding:5px 6px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* A logo quase sempre é PNG transparente: sobre o fundo escuro ela sumiria, e
+     cortada não serviria para conferir nada. */
+  .imgConf.ehLogoConf img{object-fit:contain;background:#e9e9e9;padding:8px}
+  .seloConf{position:absolute;left:5px;top:5px;z-index:1;font-size:9px;
+    letter-spacing:.8px;text-transform:uppercase;background:rgba(0,0,0,.72);
+    color:#f0f0f0;border-radius:4px;padding:2px 6px}
+  .semLogoConf{font-size:12px;color:var(--fraco,#9a9a9a);margin:8px 0 0}
+  .acoesConf{display:flex;gap:10px;margin-top:18px}
+  .acoesConf button{flex:1;padding:13px 14px;border-radius:9px;font-size:15px;
+    cursor:pointer;border:1px solid transparent}
+  .acoesConf #confirmarEnvio{background:var(--vermelho,#d6121c);color:#fff;
+    font-weight:600}
+  .acoesConf .secundario{background:transparent;color:var(--texto,#f2f2f2);
+    border-color:var(--borda,#2e2e2e)}
+  @media (max-width: 420px){
+    .acoesConf{flex-direction:column-reverse}
+    .rotConf{flex-basis:92px}
+  }
+</style>
+</head>
+<body>
+<div class="folha" id="tela">
+  <h1>WOOD<span>STOCK</span> ROCK BAR</h1>
+  <div class="sub">Cadastro da sua apresentação. As fotos e a logo são usadas nas artes de
+    divulgação do show.</div>
+
+  <!-- O link das artes, discreto, antes do formulário. A banda vê isto na tela de
+       conclusão em letra grande; aqui é a segunda via, para quem fechou a página e
+       não salvou o endereço. Fica escondido enquanto não houver link cadastrado:
+       prometer um lugar que não existe é pior que não falar nada. -->
+  <div class="linkArtes oculto" id="linkArtesTopo">
+    <b>As artes prontas ficam no Drive.</b>
+    Quando a arte do seu show estiver pronta, ela estará nesta pasta:
+    <a id="urlArtesTopo" href="#" target="_blank" rel="noopener"></a>
+    <div class="menor">Guarde este endereço. Se perder, é só voltar nesta página e
+      copiar daqui de novo.</div>
+  </div>
+
+  <form id="f" autocomplete="on">
+    <!-- O AVISO EM DESTAQUE. Não é formalidade: o que for digitado aqui sai
+         impresso na arte exatamente assim. Nome com letra trocada, @ errado ou dia
+         e mês invertidos não são pegos por sistema nenhum — e a arte já terá sido
+         feita e publicada quando alguém notar. -->
+    <div class="atencao">
+      <b>Confira antes de enviar.</b>
+      O que você escrever aqui vai <b>impresso na arte do jeito que foi digitado</b>.
+      Olhe com calma o <b>nome da banda</b>, o <b>@ do Instagram</b> e a
+      <b>data do show</b> — um erro aqui só aparece quando a arte já está pronta.
+    </div>
+
+    <!-- Um aviso só, no alto, em vez de "obrigatório" repetido em sete campos. A
+         exceção é que precisa ser dita; a regra o navegador já cobra sozinho. -->
+    <div class="dica" style="margin-bottom:14px">Todos os campos são obrigatórios,
+      menos o logotipo.</div>
+
+    <label>Nome da banda ou artista</label>
+    <input type="text" id="banda" required maxlength="80">
+    <div class="dica">Exatamente como deve aparecer na arte.</div>
+
+    <label>Telefone de contato (WhatsApp)</label>
+    <input type="tel" id="telefone" required placeholder="(62) 99999-9999">
+
+    <label>Data do show</label>
+    <input type="date" id="data" required>
+
+    <label>Horário do show</label>
+    <input type="time" id="hora" value="20:00" required>
+    <div class="dica">Horário em que a banda sobe ao palco.</div>
+
+    <label>@ do Instagram da banda</label>
+    <input type="text" id="instagram" required placeholder="@suabanda" maxlength="40">
+
+    <label>Valor do couvert</label>
+    <!-- Sem exemplo dentro do campo: um número cinza ali é lido como valor já
+         preenchido, e o show sairia anunciando um preço que ninguém combinou. -->
+    <input type="text" id="couvert" inputmode="decimal" maxlength="12" required>
+    <div class="dica">Só o valor, em reais — pode escrever 20 ou 20,00.</div>
+
+    <!-- Show de tributo é informação de divulgação, não detalhe: "tributo ao
+         Legião Urbana" diz ao público o que vai ouvir, e quem faz a arte precisa
+         disso escrito. Fica como pergunta de sim ou não, com o campo do nome
+         aparecendo só para quem responder sim — perguntar o nome a todo mundo
+         faria a maioria parar para entender um campo que não é dela. -->
+    <div class="confirma">
+      <input type="checkbox" id="querTributo">
+      <label for="querTributo" style="margin:0;font-weight:400">Seu show é
+        <b>tributo</b> a alguma outra banda?</label>
+    </div>
+
+    <div id="caixaTributo" class="oculto">
+      <label>Tributo a qual banda ou artista?</label>
+      <input type="text" id="tributo" placeholder="Ex.: Legião Urbana" maxlength="80">
+      <div class="dica">O nome vai aparecer na divulgação do show.</div>
+    </div>
+
+    <div class="confirma">
+      <input type="checkbox" id="querColab">
+      <label for="querColab" style="margin:0;font-weight:400">Publicar como
+        <b>colaboração</b> no Instagram, para o post aparecer também no perfil de vocês.</label>
+    </div>
+    <div class="dica">O Instagram manda um convite, e a colaboração só aparece depois que
+      vocês aceitam pelo aplicativo. Só funciona em perfil aberto, e só na publicação —
+      stories não aceitam colaboração.</div>
+
+    <!-- UM perfil, e não três. Eram três porque o Instagram aceita até três
+         coautores, e o sistema mandava o convite sozinho. Hoje quem convida é o bar,
+         à mão, e o que o formulário precisa saber é de quem é o perfil que vai
+         assinar junto — um campo. Três campos pediam à banda um trabalho que não
+         vira nada. -->
+    <div id="caixaColab" class="oculto">
+      <label>Perfil que vai aparecer como coautor</label>
+      <input type="text" id="colab1" placeholder="@suabanda" maxlength="40">
+      <div class="dica">Já vem com o @ que vocês informaram acima. Pode trocar — por
+        exemplo pelo perfil de um integrante.</div>
+    </div>
+
+    <div class="guia">
+      <b>Como escolher as fotos</b>
+      <ul>
+        <li><b>Fundo simples ajuda muito.</b> Parede lisa, estúdio ou um fundo bem
+          separado de vocês. Palco cheio de equipamento e gente atrás é o que mais
+          atrapalha.</li>
+        <li><b>Boa luz e boa resolução.</b> Evite foto escura, desfocada ou
+          pixelada — o sistema realça o contraste, e o que está ruim fica mais
+          visível, não menos.</li>
+        <li><b>Mande o arquivo original.</b> Foto reencaminhada várias vezes por
+          aplicativo de mensagem chega comprimida e perde qualidade.</li>
+        <li><b>Nada escrito por cima.</b> Marca d'água, legenda, moldura ou ícone
+          de player entram na arte junto — o sistema não sabe que aquilo não faz
+          parte de vocês.</li>
+        <li><b>Corpo inteiro no quadro.</b> Evite fotos em que a cabeça, as mãos ou
+          o instrumento já venham cortados pela borda.</li>
+        <li><b>Um integrante por foto, se for juntar a banda.</b> Marque a opção
+          abaixo só nesse caso.</li>
+      </ul>
+      <p class="porque">Quando o fundo é simples, usamos a foto inteira e ela fica
+        mais fiel. Quando o fundo atrapalha, recortamos vocês do fundo — e aí uma
+        foto em que a pessoa se confunde com o que está atrás pode ser recusada,
+        com aviso.</p>
+    </div>
+
+    <label>Fotos da banda <span class="op">— até 4</span></label>
+    <div class="arquivo" onclick="document.getElementById('fotos').click()">
+      <div class="rot" id="rotFotos">Toque para escolher as fotos</div>
+      <input type="file" id="fotos" accept="image/*" multiple>
+    </div>
+    <div class="previas" id="prevFotos"></div>
+    <div class="dica">Boa resolução. Se já tiver um PNG recortado com fundo transparente,
+      pode mandar que usamos direto.</div>
+
+    <div class="confirma">
+      <input type="checkbox" id="juntar">
+      <label for="juntar" style="margin:0;font-weight:400">São fotos de integrantes
+        <b>separados</b>, para juntar numa foto só da banda.</label>
+    </div>
+    <div class="dica">Marque só se mandou cada pessoa numa foto. Se as fotos já mostram a
+      banda reunida, deixe desmarcado.</div>
+
+    <label>Logotipo da banda <span class="op">— opcional</span></label>
+    <div class="arquivo" onclick="document.getElementById('logo').click()">
+      <div class="rot" id="rotLogo">Toque para escolher a logo</div>
+      <input type="file" id="logo" accept="image/*">
+    </div>
+    <div class="previas" id="prevLogo"></div>
+    <div class="dica">Sem logo, o nome da banda entra escrito na arte.</div>
+
+    <input type="text" id="sobrenome" class="escondido" tabindex="-1" autocomplete="off">
+
+    <div class="aviso" id="informativo"></div>
+
+    <div class="confirma">
+      <input type="checkbox" id="li" required>
+      <label for="li" style="margin:0;font-weight:400">Li e entendi as informações sobre a
+        divulgação acima.</label>
+    </div>
+
+    <div class="erro" id="erro"></div>
+    <button type="submit" id="enviar">Enviar inscrição</button>
+  </form>
+
+<!-- A CONFERÊNCIA, antes de enviar. Mostra o que foi preenchido do jeito que vai
+     ser usado, e a data por extenso: no formato do computador (2026-12-20) uma
+     troca de dia por mês não se denuncia, e é justamente o erro que esta tela
+     existe para pegar. -->
+<div id="conferencia" class="oculto" role="dialog" aria-modal="true"
+     aria-labelledby="tituloConf">
+  <div class="caixaConf">
+    <h2 id="tituloConf">Está tudo certo?</h2>
+    <p class="subConf">Estes dados vão para a arte do jeito que estão escritos.</p>
+    <div id="conferenciaCorpo"></div>
+    <div class="acoesConf">
+      <button type="button" class="secundario" id="voltarEditar">Voltar e corrigir</button>
+      <button type="button" id="confirmarEnvio">Está certo, enviar</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+// Valores por substituição de texto: o mecanismo de template escapa o conteúdo e
+// o texto chegaria com lixo no lugar das aspas.
+var PERFIL = '@woodstockrockbar';
+var LADO_MAXIMO = 2400;
+document.getElementById('informativo').textContent = "INFORMAÇÕES IMPORTANTES SOBRE A DIVULGAÇÃO\n\nAs publicações oficiais da programação semanal do Woodstock são realizadas sempre no início da semana.\n\nQualquer divulgação realizada antes desse período deverá ser feita pela própria banda ou artista, mencionando o perfil oficial do bar.\n\nOs Stories de chamada para o show também deverão ser publicados pela própria banda ou artista, com a marcação do perfil oficial do Woodstock.\n\nO preenchimento deste formulário não significa que o bar realizará publicações antecipadas.";
+
+// A pasta do Drive onde as artes prontas ficam. Vem vazia enquanto ninguém a
+// cadastrar no painel, e então a página não fala dela em lugar nenhum.
+var LINK_ARTES = "https://drive.google.com/drive/folders/10ou4V2Ck9VdLwhL1c1keF8HZhSrTbqh7";
+
+if (LINK_ARTES){
+  var caixaTopo = document.getElementById('linkArtesTopo');
+  var urlTopo = document.getElementById('urlArtesTopo');
+  urlTopo.href = LINK_ARTES;
+  urlTopo.textContent = LINK_ARTES;
+  caixaTopo.classList.remove('oculto');
+}
+
+/**
+ * Copia o link para a área de transferência do celular.
+ *
+ * Tem dois caminhos porque esta página roda dentro de uma moldura isolada do
+ * Google, e nela o jeito moderno de copiar é bloqueado em parte dos navegadores.
+ * O caminho antigo — um campo invisível, selecionar, copiar — funciona em todos,
+ * e é a rede de segurança. O botão nunca fica sem resposta: dando errado nos dois,
+ * ele diz para selecionar o endereço à mão.
+ */
+function copiarLinkDasArtes(botao){
+  var dizer = function(texto){
+    botao.textContent = texto;
+    setTimeout(function(){ botao.textContent = 'Copiar o link'; }, 2200);
+  };
+  var daVelha = function(){
+    try {
+      var campo = document.createElement('textarea');
+      campo.value = LINK_ARTES;
+      campo.setAttribute('readonly', '');
+      campo.style.position = 'fixed';
+      campo.style.left = '-9999px';
+      document.body.appendChild(campo);
+      campo.select();
+      campo.setSelectionRange(0, LINK_ARTES.length);
+      var deu = document.execCommand('copy');
+      document.body.removeChild(campo);
+      dizer(deu ? 'Link copiado' : 'Selecione o link acima e copie');
+    } catch (e) {
+      dizer('Selecione o link acima e copie');
+    }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(LINK_ARTES)
+      .then(function(){ dizer('Link copiado'); })
+      .catch(daVelha);
+    return;
+  }
+  daVelha();
+}
+
+/**
+ * A tela de "recebido".
+ *
+ * É o único instante em que a banda está com atenção inteira no que o sistema
+ * diz — depois daqui ela fecha a página. Então é aqui que o endereço das artes
+ * aparece em letra grande, com o pedido de copiar e salvar, e não só no alto da
+ * página, onde ninguém volta.
+ */
+function telaDeConclusao(){
+  var html =
+    '<div class="pronto"><div class="tico">✓</div>' +
+    '<h1 style="margin:14px 0 10px">Inscrição recebida</h1>' +
+    '<p class="sub">A arte de divulgação do seu show vai ser produzida. Lembre: a ' +
+    'divulgação antecipada é por sua conta, marcando ' + PERFIL + '.</p></div>';
+
+  if (!LINK_ARTES) return html;
+
+  return html +
+    '<div class="artesProntas">' +
+      '<div class="fique">FIQUE ATENTO</div>' +
+      '<div class="diz">Quando as artes do seu show estiverem prontas, elas ficarão ' +
+      'disponíveis nesta pasta do Drive:</div>' +
+      '<a class="caixaLink" href="' + LINK_ARTES + '" target="_blank" rel="noopener">' +
+      LINK_ARTES + '</a>' +
+      '<div class="salve">Copie e salve este link agora.</div>' +
+      '<button type="button" onclick="copiarLinkDasArtes(this)">Copiar o link</button>' +
+    '</div>';
+}
+
+/** O endereço do sistema. Vazio quando a própria página é servida por ele. */
+var ENDERECO = "https://script.google.com/macros/s/AKfycbwGjGQpcqYDaZueekVSEHzXNJ5p7cGiDFKAo7Ac4f-y-ijBJ7uUfMSrJMivzBl__QQ1/exec";
+
+/**
+ * Manda a inscrição para o sistema, esteja a página onde estiver.
+ *
+ * SÃO DOIS CAMINHOS PORQUE A PÁGINA VIVE EM DOIS LUGARES, e isso tem um motivo
+ * que custou caro: servida pelo Google, ela só abre direito para quem não está
+ * logado em mais de uma conta Google — nesse caso o Google reescreve o endereço
+ * para apontar para uma das contas e devolve "não foi possível abrir o arquivo".
+ * Uma banda que recebe isso desiste. Servida do site do bar, não há conta nenhuma
+ * no meio: a página é de qualquer um.
+ *
+ * Dentro do Google ela continua falando por google.script.run, como sempre falou.
+ * Fora, manda os mesmos dados pela mesma porta de entrada, a que a API já usava.
+ * O servidor não distingue os dois, e valida igual nos dois casos.
+ */
+function enviarInscricao(dados, aoDarCerto, aoFalhar){
+  if (window.google && google.script && google.script.run){
+    google.script.run
+      .withSuccessHandler(aoDarCerto)
+      .withFailureHandler(aoFalhar)
+      .receberInscricao(dados);
+    return;
+  }
+  if (!ENDERECO || ENDERECO.indexOf('http') !== 0){
+    aoFalhar(new Error('Esta página não sabe para onde mandar a inscrição. ' +
+      'Avise o Woodstock.'));
+    return;
+  }
+  // Sem cabeçalho de tipo de propósito: com ele o navegador faria uma pergunta
+  // extra ao Google antes de enviar, e o Apps Script não responde essa pergunta.
+  fetch(ENDERECO, { method: 'POST', body: JSON.stringify({ acao: 'inscricao', dados: dados }) })
+    .then(function(r){ return r.json(); })
+    .then(aoDarCerto)
+    .catch(aoFalhar);
+}
+
+var escolhidas = { fotos: [], logo: null };
+
+function mostrarErro(texto){
+  var el = document.getElementById('erro');
+  el.innerHTML = texto; el.style.display = 'block';
+  el.scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+/**
+ * Deixa a imagem pronta para enviar: decodifica, encolhe e devolve em texto.
+ *
+ * O DEFEITO QUE ISTO CONSERTA, visto numa inscrição real em 30/11/2026: a banda
+ * preencheu tudo, chegou na tela de conferência — com as fotos aparecendo — clicou
+ * em enviar, e recebeu "Não consegui ler 1001716395.jpg". Tentou muitas vezes.
+ * Nenhuma inscrição chegou ao sistema; a falha foi no celular dela.
+ *
+ * A causa estava em usar DOIS caminhos para a mesma foto. A prévia desenhava a
+ * imagem com um endereço temporário (createObjectURL) e funcionava; o envio lia o
+ * arquivo byte a byte (FileReader) e falhava. No Android isso acontece com foto
+ * escolhida de Google Fotos, de pasta na nuvem ou da aba "Recentes": o sistema
+ * entrega um atalho que serve para desenhar e não garante os bytes depois.
+ *
+ * Agora há UM caminho só, o que já se mostrou confiável: a imagem é decodificada
+ * pelo endereço temporário e sai pela tela de desenho. O passo que falhava deixou
+ * de existir.
+ *
+ * Duas consequências de ter um caminho só, e as duas são boas:
+ *   - toda foto passa pela tela de desenho, mesmo a pequena, então o que sai é
+ *     sempre PNG ou JPEG de verdade — formato estranho de celular não chega mais
+ *     ao servidor dizendo ser outra coisa;
+ *   - o endereço temporário é devolvido no fim, sempre. Cada um segura a foto
+ *     inteira na memória do navegador, e num celular com quatro fotos de câmera
+ *     isso pesa.
+ */
+function prepararImagem(arquivo){
+  return new Promise(function(ok, erro){
+    var url = URL.createObjectURL(arquivo);
+    var soltar = function(){ try { URL.revokeObjectURL(url); } catch (e) {} };
+
+    var img = new Image();
+
+    img.onerror = function(){
+      soltar();
+      erro(new Error('Não consegui abrir "' + arquivo.name + '". Isso costuma ' +
+        'acontecer com foto escolhida direto do Google Fotos ou da aba Recentes. ' +
+        'Tente escolher a mesma foto pela Galeria, ou baixe ela para o celular antes.'));
+    };
+
+    img.onload = function(){
+      try {
+        var maior = Math.max(img.width, img.height);
+        if (!maior){
+          soltar();
+          erro(new Error('A imagem "' + arquivo.name + '" veio vazia. Escolha outra.'));
+          return;
+        }
+        var escala = maior > LADO_MAXIMO ? LADO_MAXIMO / maior : 1;
+        var tela = document.createElement('canvas');
+        tela.width = Math.max(1, Math.round(img.width * escala));
+        tela.height = Math.max(1, Math.round(img.height * escala));
+        tela.getContext('2d').drawImage(img, 0, 0, tela.width, tela.height);
+
+        // PNG continua PNG, para não perder a transparência de uma logo.
+        var tipo = /png/i.test(arquivo.type) ? 'image/png' : 'image/jpeg';
+        var saida = tela.toDataURL(tipo, 0.92);
+        soltar();
+
+        if (!saida || saida.indexOf(',') < 0){
+          erro(new Error('Não consegui preparar "' + arquivo.name +
+            '" para envio. Tente com outra foto.'));
+          return;
+        }
+        ok({ nome: arquivo.name, tipo: tipo, conteudo: saida.split(',')[1] });
+      } catch (e) {
+        soltar();
+        erro(new Error('Não consegui preparar "' + arquivo.name + '": ' + e.message));
+      }
+    };
+
+    img.src = url;
+  });
+}
+
+/**
+ * Tenta preparar a imagem de novo antes de desistir.
+ *
+ * A falha de leitura no celular é intermitente: a mesma foto que falha numa vez
+ * costuma passar na seguinte, porque o sistema do telefone ainda estava buscando o
+ * arquivo. Fazer a banda recomeçar o formulário por causa disso é caro demais para
+ * uma coisa que uma segunda tentativa resolve.
+ */
+function prepararImagemComTeimosia(arquivo){
+  return prepararImagem(arquivo).catch(function(primeiroErro){
+    return new Promise(function(ok){ setTimeout(ok, 400); })
+      .then(function(){ return prepararImagem(arquivo); })
+      .catch(function(){ throw primeiroErro; });
+  });
+}
+
+function ligarCampo(idCampo, idRotulo, idPrevia, limite){
+  document.getElementById(idCampo).addEventListener('change', function(e){
+    var lista = Array.prototype.slice.call(e.target.files).slice(0, limite);
+    var previa = document.getElementById(idPrevia);
+    previa.innerHTML = '';
+    lista.forEach(function(a){
+      var img = document.createElement('img');
+      img.src = URL.createObjectURL(a);
+      previa.appendChild(img);
+    });
+    document.getElementById(idRotulo).textContent = lista.length
+      ? lista.length + ' arquivo(s) escolhido(s) — toque para trocar'
+      : 'Toque para escolher';
+    if (idCampo === 'fotos') escolhidas.fotos = lista; else escolhidas.logo = lista[0] || null;
+  });
+}
+ligarCampo('fotos', 'rotFotos', 'prevFotos', 4);
+ligarCampo('logo', 'rotLogo', 'prevLogo', 1);
+
+// A caixa dos perfis da colaboração só aparece se a banda pedir colaboração, e o
+// primeiro perfil já vem preenchido com o @ dela — que é o colaborador em quase
+// todos os casos. Quem quiser marcar mais alguém acrescenta.
+// O campo do nome só aparece para quem disse que é tributo.
+document.getElementById('querTributo').addEventListener('change', function(){
+  var caixa = document.getElementById('caixaTributo');
+  var campo = document.getElementById('tributo');
+  caixa.classList.toggle('oculto', !this.checked);
+  // Obrigatório só enquanto a caixa está marcada. Marcar "é tributo" e não dizer a
+  // quem deixa a informação pela metade — pior do que não ter marcado. E escondido,
+  // um campo obrigatório travaria o envio sem a pessoa ver onde.
+  campo.required = this.checked;
+  if (this.checked) campo.focus(); else campo.value = '';
+});
+
+document.getElementById('querColab').addEventListener('change', function(){
+  var caixa = document.getElementById('caixaColab');
+  caixa.classList.toggle('oculto', !this.checked);
+  var primeiro = document.getElementById('colab1');
+  primeiro.required = this.checked;
+  if (this.checked && !primeiro.value) {
+    primeiro.value = document.getElementById('instagram').value;
+  }
+});
+
+// Enviar não envia: abre a conferência. Quando o código chega aqui, o navegador já
+// cobrou os campos obrigatórios — o que falta é a conferência que só olho humano
+// faz: nome escrito errado, @ trocado, dia e mês invertidos. Nada disso o sistema
+// sabe conferir, e tudo isso sai impresso na arte do jeito que foi digitado.
+document.getElementById('f').addEventListener('submit', function(ev){
+  ev.preventDefault();
+  document.getElementById('erro').style.display = 'none';
+
+  if (!escolhidas.fotos.length){
+    mostrarErro('Escolha pelo menos uma foto da banda.');
+    return;
+  }
+  abrirConferencia();
+});
+
+document.getElementById('voltarEditar').addEventListener('click', fecharConferencia);
+document.getElementById('conferencia').addEventListener('click', function(ev){
+  if (ev.target === this) fecharConferencia();
+});
+document.addEventListener('keydown', function(ev){
+  if (ev.key === 'Escape' &&
+      !document.getElementById('conferencia').classList.contains('oculto')){
+    fecharConferencia();
+  }
+});
+document.getElementById('confirmarEnvio').addEventListener('click', function(){
+  fecharConferencia();
+  enviarDeVerdade();
+});
+
+function enviarDeVerdade(){
+  var botao = document.getElementById('enviar');
+  botao.disabled = true;
+  botao.textContent = 'Preparando as imagens…';
+
+  var tarefas = escolhidas.fotos.map(prepararImagemComTeimosia);
+  if (escolhidas.logo) tarefas.push(prepararImagemComTeimosia(escolhidas.logo));
+
+  Promise.all(tarefas).then(function(prontas){
+    var logo = escolhidas.logo ? prontas.pop() : null;
+    botao.textContent = 'Enviando…';
+    var dados = {
+      idEnvio: 'web-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+      banda: document.getElementById('banda').value,
+      telefone: document.getElementById('telefone').value,
+      data: document.getElementById('data').value,
+      hora: document.getElementById('hora').value,
+      instagram: document.getElementById('instagram').value,
+      couvert: document.getElementById('couvert').value,
+      pediuTributo: document.getElementById('querTributo').checked,
+      tributo: document.getElementById('querTributo').checked
+        ? document.getElementById('tributo').value : '',
+      pediuColab: document.getElementById('querColab').checked,
+      colabs: document.getElementById('querColab').checked
+        ? [document.getElementById('colab1').value]
+        : [],
+      sobrenome: document.getElementById('sobrenome').value,
+      juntar: document.getElementById('juntar').checked,
+      fotos: prontas,
+      logo: logo
+    };
+    enviarInscricao(dados, function(r){
+      if (r && r.ok){
+        document.getElementById('tela').innerHTML = telaDeConclusao();
+        window.scrollTo(0, 0);
+      } else {
+        botao.disabled = false; botao.textContent = 'Enviar inscrição';
+        mostrarErro('Confira: <br>• ' + ((r && r.problemas) || ['erro desconhecido']).join('<br>• '));
+      }
+    }, function(e){
+      botao.disabled = false; botao.textContent = 'Enviar inscrição';
+      mostrarErro('Não consegui enviar: ' + (e && e.message ? e.message : e));
+    });
+  }).catch(function(e){
+    botao.disabled = false; botao.textContent = 'Enviar inscrição';
+    mostrarErro(e.message);
+  });
+}
+
+// ------------------------------------------------- conferir antes de enviar
+
+/**
+ * O que foi preenchido, do jeito que vai ser usado.
+ *
+ * Lê os campos na hora, e não uma cópia guardada: o que a pessoa vê aqui é
+ * exatamente o que será enviado. Uma tela de conferência que mostra outra coisa é
+ * pior que nenhuma, porque dá uma certeza falsa.
+ */
+function oQueFoiPreenchido(){
+  var v = function(id){ return (document.getElementById(id).value || '').trim(); };
+  var itens = [
+    ['Nome', v('banda')],
+    ['Data do show', dataPorExtenso(v('data'))],
+    ['Horário', v('hora')],
+    ['Telefone', v('telefone')],
+    ['Instagram', v('instagram')],
+    ['Couvert', v('couvert') ? 'R$ ' + v('couvert') : '—']
+  ];
+  if (document.getElementById('querTributo').checked){
+    itens.push(['Tributo a', v('tributo')]);
+  }
+  if (document.getElementById('querColab').checked){
+    itens.push(['Coautor no post', v('colab1')]);
+  }
+  // Fotos e logo não entram como texto: "4 fotos" não deixa ninguém perceber que
+  // mandou a foto errada, e é exatamente isso que esta tela existe para pegar. Eles
+  // aparecem como imagem, logo abaixo — ver abrirConferencia.
+  return itens;
+}
+
+// A data vem do campo no formato do computador (2026-12-20). Mostrada assim, ela
+// não denuncia uma troca de dia por mês — e trocar dia por mês é justamente o erro
+// que esta tela existe para pegar.
+function dataPorExtenso(iso){
+  if (!iso) return '—';
+  var partes = iso.split('-');
+  if (partes.length !== 3) return iso;
+  var DIAS = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira',
+              'sexta-feira','sábado'];
+  var MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto',
+               'setembro','outubro','novembro','dezembro'];
+  var d = new Date(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]));
+  if (isNaN(d.getTime())) return iso;
+  return DIAS[d.getDay()] + ', ' + Number(partes[2]) + ' de ' +
+         MESES[Number(partes[1]) - 1] + ' de ' + partes[0];
+}
+
+// Os endereços temporários das imagens mostradas na janela. Precisam ser soltos
+// quando ela fecha: cada um segura o arquivo inteiro na memória do navegador, e
+// abrir e fechar a conferência várias vezes iria empilhando cópias.
+var previasDaConferencia = [];
+
+function abrirConferencia(){
+  var corpo = document.getElementById('conferenciaCorpo');
+  soltarPreviasDaConferencia();
+
+  var html = oQueFoiPreenchido().map(function(par){
+    var vazio = !par[1] || par[1] === '—';
+    return '<div class="linhaConf' + (vazio ? ' vazia' : '') + '">' +
+      '<span class="rotConf">' + par[0] + '</span>' +
+      '<span class="valConf">' + escapar(par[1] || '—') + '</span></div>';
+  }).join('');
+
+  // AS IMAGENS. É aqui que se descobre que a foto escolhida não é a que se
+  // pensava, ou que a logo que subiu é a antiga — coisas que nenhuma contagem
+  // ("4 fotos") deixaria aparecer.
+  var figura = function(arquivo, rotulo){
+    var url = URL.createObjectURL(arquivo);
+    previasDaConferencia.push(url);
+    return '<figure class="imgConf' + (rotulo ? ' ehLogoConf' : '') + '">' +
+      (rotulo ? '<span class="seloConf">' + rotulo + '</span>' : '') +
+      '<img src="' + url + '" alt="' + escapar(arquivo.name) + '">' +
+      '<figcaption>' + escapar(arquivo.name) + '</figcaption></figure>';
+  };
+
+  var imagens = escolhidas.fotos.map(function(a){ return figura(a, ''); });
+  if (escolhidas.logo) imagens.push(figura(escolhidas.logo, 'logo'));
+
+  html += '<div class="rotConf blocoImgs">' +
+    (escolhidas.logo ? 'Fotos e logotipo' : 'Fotos') + '</div>' +
+    '<div class="imagensConf">' + imagens.join('') + '</div>' +
+    (escolhidas.logo ? '' :
+      '<p class="semLogoConf">Você não enviou logotipo. A inscrição vale sem ele.</p>');
+
+  corpo.innerHTML = html;
+  document.getElementById('conferencia').classList.remove('oculto');
+  document.body.style.overflow = 'hidden';
+  document.getElementById('confirmarEnvio').focus();
+}
+
+function soltarPreviasDaConferencia(){
+  previasDaConferencia.forEach(function(u){ URL.revokeObjectURL(u); });
+  previasDaConferencia = [];
+}
+
+function fecharConferencia(){
+  document.getElementById('conferencia').classList.add('oculto');
+  document.body.style.overflow = '';
+  soltarPreviasDaConferencia();
+}
+
+function escapar(t){
+  return String(t).replace(/[&<>"]/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];
+  });
+}
+</script>
+
+<script>
+// Os ajustes atuais, pedidos ao sistema ao abrir a página. Se não responder, fica
+// valendo o que foi publicado — melhor uma pasta possivelmente antiga do que uma
+// página que não abre.
+(function(){
+  try {
+    fetch(ENDERECO + '?acao=pagina').then(function(r){ return r.json(); }).then(function(c){
+      if (!c || !c.ok) return;
+      if (c.perfil) PERFIL = c.perfil;
+      if (c.informativo) document.getElementById('informativo').textContent = c.informativo;
+      LINK_ARTES = c.linkArtes || '';
+      var caixa = document.getElementById('linkArtesTopo');
+      var url = document.getElementById('urlArtesTopo');
+      if (LINK_ARTES){
+        url.href = LINK_ARTES;
+        url.textContent = LINK_ARTES;
+        caixa.classList.remove('oculto');
+      } else {
+        caixa.classList.add('oculto');
+      }
+    }).catch(function(){});
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

@@ -29,7 +29,10 @@ function paginaDeInscricao() {
     .replace('__INFORMATIVO__', JSON.stringify(TEXTO_INFORMATIVO))
     // Vai como texto JSON, e não solto no meio do HTML: um link com aspas ou
     // sinal de maior dentro quebraria a página no lugar de aparecer nela.
-    .replace('__LINK_ARTES__', JSON.stringify(linkDasArtes()));
+    .replace('__LINK_ARTES__', JSON.stringify(linkDasArtes()))
+    // O endereço do próprio sistema. Servida aqui dentro, a página não precisa
+    // dele; servida do site do bar, é por ele que a inscrição chega.
+    .replace('__ENDERECO__', JSON.stringify(ScriptApp.getService().getUrl() || ''));
   return HtmlService.createHtmlOutput(html)
     .setTitle('Woodstock Rock Bar — cadastro da sua apresentação')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
