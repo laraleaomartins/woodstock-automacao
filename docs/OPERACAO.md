@@ -58,8 +58,12 @@ trocar, e a banda ficaria tentando.
 ignorado — a página é pública e qualquer um pode mandar o que quiser para a porta de entrada.
 
 **Para trocar o valor**, mude a linha `COUVERT_FIXO` na aba CONFIG da planilha. A página passa a
-mostrar o novo valor assim que alguém a abrir, sem publicar nada. As inscrições já gravadas ficam
-com o valor que tinham — quem já se inscreveu combinou aquele.
+mostrar o novo valor assim que alguém a abrir, sem publicar nada.
+
+**As inscrições já gravadas não mudam, e isso vale para qualquer regra nova.** O que a banda
+preencheu é o que foi combinado com ela; corrigir por trás é mudar um combinado sem avisar quem
+está do outro lado. Regra nova vale da mudança em diante. Uma correção pontual, quando for mesmo
+o caso, se faz no lápis daquele campo, no painel.
 
 ## O endereço que vai para as bandas
 
