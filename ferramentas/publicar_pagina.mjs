@@ -50,9 +50,10 @@ html = html
   .replace('__LADO_MAXIMO__', String(cfg.ladoMaximo))
   .replace('__INFORMATIVO__', JSON.stringify(cfg.informativo))
   .replace('__LINK_ARTES__', JSON.stringify(cfg.linkArtes || ''))
+  .replace('__COUVERT__', JSON.stringify(String(cfg.couvert || '')))
   .replace("'__ENDERECO__'", JSON.stringify(ENDERECO));
 
-for (const sobra of ['__PERFIL__', '__LADO_MAXIMO__', '__INFORMATIVO__', '__LINK_ARTES__', '__ENDERECO__']) {
+for (const sobra of ['__PERFIL__', '__LADO_MAXIMO__', '__INFORMATIVO__', '__LINK_ARTES__', '__COUVERT__', '__ENDERECO__']) {
   if (html.indexOf(sobra) >= 0) {
     console.error('Ficou um espaço por preencher na página: ' + sobra);
     process.exit(1);
@@ -72,6 +73,10 @@ const atualizar = `
     fetch(ENDERECO + '?acao=pagina').then(function(r){ return r.json(); }).then(function(c){
       if (!c || !c.ok) return;
       if (c.perfil) PERFIL = c.perfil;
+      if (c.couvert){
+        COUVERT = c.couvert;
+        document.getElementById('couvertValor').textContent = COUVERT;
+      }
       if (c.informativo) document.getElementById('informativo').textContent = c.informativo;
       LINK_ARTES = c.linkArtes || '';
       var caixa = document.getElementById('linkArtesTopo');

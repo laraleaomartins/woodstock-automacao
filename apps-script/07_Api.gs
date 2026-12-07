@@ -19,6 +19,7 @@ function doGet(e) {
   // orientações de foto. Nada daqui toca em dado de banda.
   if (p.acao === 'pagina') {
     return json({ ok: true, perfil: cfg('PERFIL_OFICIAL'), linkArtes: linkDasArtes(),
+      couvert: valorDeCouvert(cfg('COUVERT_FIXO')),
       ladoMaximo: LADO_MAXIMO_FOTO, informativo: TEXTO_INFORMATIVO });
   }
 

@@ -58,6 +58,8 @@ var CONFIG_PADRAO = [
    'Perfil do bar citado na página de inscrição.'],
   ['EMAIL_NOTIFICACAO', '',
    'Para onde vão os avisos. Em branco usa o e-mail dono da planilha.'],
+  ['COUVERT_FIXO', '15',
+   'Valor do couvert, igual para todos os shows. A página de inscrição só mostra; quem decide é este valor. Trocar aqui muda a página na hora.'],
   ['LINK_DRIVE_ARTES', '',
    'Link da pasta do Drive onde as artes prontas ficam. Aparece na página de inscrição, no alto e na tela de "inscrição recebida". Em branco, nada é mostrado.']
 ];

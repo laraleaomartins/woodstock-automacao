@@ -25,6 +25,7 @@ var LADO_MAXIMO_ABSURDO = 12000;
 function paginaDeInscricao() {
   var html = HtmlService.createHtmlOutputFromFile('Inscricao').getContent()
     .replace('__PERFIL__', cfg('PERFIL_OFICIAL'))
+    .replace('__COUVERT__', JSON.stringify(valorDeCouvert(cfg('COUVERT_FIXO'))))
     .replace('__LADO_MAXIMO__', String(LADO_MAXIMO_FOTO))
     .replace('__INFORMATIVO__', JSON.stringify(TEXTO_INFORMATIVO))
     // Vai como texto JSON, e não solto no meio do HTML: um link com aspas ou
@@ -81,7 +82,12 @@ function normalizarInscricao(dados) {
     arquivos: fotos,
     logoArquivo: dados.logo ? blobDeEnvio(dados.logo, 'logo') : null,
     juntar: dados.juntar === true,
-    couvert: valorDeCouvert(dados.couvert),
+    // O COUVERT NÃO VEM MAIS DA BANDA. Desde 07/12/2026 ele é um valor só, igual
+    // para todos os shows, e quem diz qual é o sistema — não o que chega da
+    // página. A página mostra o valor e não tem campo; se alguém mandar outro
+    // por fora, ele é ignorado aqui, e é por isso que esta linha não olha para
+    // `dados.couvert`.
+    couvert: valorDeCouvert(cfg('COUVERT_FIXO')),
     tributo: nomeDoTributo(dados.tributo),
     // Quem MARCOU a caixa, separado do que escreveu: marcar e deixar em branco é
     // erro, e sem saber que marcou não dá para distinguir isso de não ter marcado.

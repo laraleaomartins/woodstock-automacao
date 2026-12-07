@@ -267,6 +267,35 @@ teste('O couvert vem do jeito que a pessoa escrever e vira número limpo', (ctx)
   }
 });
 
+teste('O couvert é um valor só, dito pelo bar — a banda não escolhe', (ctx) => {
+  // Desde 07/12/2026 o couvert deixou de ser pergunta: é o mesmo para todos os
+  // shows e quem diz qual é o sistema. A página mostra e não tem campo; este
+  // teste garante que mandar outro valor por fora não adianta, porque a página
+  // é pública e qualquer um pode mandar o que quiser para a porta de entrada.
+  const r = ctx.receberInscricao(inscricaoFalsa({ couvert: '999' }));
+  conferir(r.ok === true, 'a inscrição é aceita');
+  const recebidos = JSON.parse(ctx.acharProgramacao(r.id).Artes).recebidos;
+  conferir(recebidos.couvert === '15',
+    'e o couvert gravado é o do bar, não o que veio junto (ficou "' + recebidos.couvert + '")');
+
+  const semNada = ctx.receberInscricao(inscricaoFalsa({ idEnvio: 'sem-couvert', couvert: '' }));
+  conferir(semNada.ok === true, 'inscrição sem couvert nenhum também é aceita');
+  conferir(JSON.parse(ctx.acharProgramacao(semNada.id).Artes).recebidos.couvert === '15',
+    'e recebe o mesmo valor');
+
+  // Trocar o valor é trocar uma linha da configuração, pelo painel.
+  ctx.definirCfg('COUVERT_FIXO', '25');
+  const depois = ctx.receberInscricao(inscricaoFalsa({ idEnvio: 'depois-da-troca' }));
+  conferir(JSON.parse(ctx.acharProgramacao(depois.id).Artes).recebidos.couvert === '25',
+    'trocando o valor na configuração, a inscrição seguinte já nasce com ele');
+  ctx.definirCfg('COUVERT_FIXO', '15');
+
+  // E a página mostra o mesmo número que o servidor vai gravar.
+  const pagina = ctx.doGet({ parameter: { inscricao: '1' } })._html;
+  conferir(/var COUVERT = "15"/.test(pagina), 'a página mostra o valor que o sistema diz');
+  conferir(!/id="couvert"/.test(pagina), 'e não tem mais campo de couvert para preencher');
+});
+
 teste('A colaboração guarda UM perfil, sem arroba repetida', (ctx) => {
   // Eram três porque o Instagram aceita três coautores e o sistema mandava o convite
   // sozinho. Hoje quem convida é o bar, à mão, e o formulário pede um só: três campos
@@ -643,7 +672,7 @@ teste('Exportar tudo: um zip com uma pasta por @, fotos, logo e dados.txt', (ctx
   conferir(nomes.some((n) => /^@acdccover\/foto1\./.test(n)) && nomes.some((n) => /^@acdccover\/logo\./.test(n)),
     'e as fotos e a logo');
   const txt = (zip.entradas.find((e) => e.nome === '@acdccover/dados.txt') || {}).texto || '';
-  conferir(txt.includes('Banda: AC/DC Cover') && txt.includes('Couvert: R$ 20') &&
+  conferir(txt.includes('Banda: AC/DC Cover') && txt.includes('Couvert: R$ 15') &&
     txt.includes('Tributo a: AC/DC') && txt.includes('Telefone:') && txt.includes('Inscrita em:'),
     'o dados.txt traz tudo o que a banda preencheu');
 

@@ -28,7 +28,7 @@ banda homenageada e o perfil coautor — são exigidos só depois que a caixa é
 | Telefone (WhatsApp) | |
 | Data e horário do show | O horário é a hora de subir ao palco |
 | @ do Instagram | É por ele que as pastas do .zip são nomeadas |
-| Valor do couvert | Só o número; "20" ou "20,00" dão no mesmo |
+| ~~Valor do couvert~~ | **Não se preenche mais.** O valor é um só, do bar, e a página mostra |
 | **É tributo?** | Marcando, pede a qual banda |
 | **Publicar como colaboração?** | Marcando, pede **um** perfil coautor |
 | Fotos | Até 4 |
@@ -48,13 +48,18 @@ A data aparece ali **por extenso**: *"domingo, 20 de dezembro de 2026"*. No form
 computador, `2026-01-12` e `2026-12-01` são quase iguais, e trocar dia por mês é o erro mais
 fácil de cometer e o mais caro de descobrir.
 
-### Por que o couvert deixou de ser opcional
+### O couvert não é mais pergunta
 
-Antes, deixar em branco queria dizer "entrada franca". Mas branco também é o que acontece quando
-a pessoa não viu o campo — e as duas coisas eram indistinguíveis. Hoje é resposta exigida.
+Desde 07/12/2026 o valor é **um só, igual para todos os shows**, e quem diz qual é o bar. Na
+página ele aparece como um ingresso amarelo, e não como campo: campo parece coisa que se pode
+trocar, e a banda ficaria tentando.
 
-A exigência vale **só na tela de inscrição**. O formulário antigo do Google nunca teve esse
-campo, e exigir lá faria toda resposta vinda dele ser recusada.
+**Quem grava o valor é o servidor**, não a página. Se alguém mandar outro valor por fora, ele é
+ignorado — a página é pública e qualquer um pode mandar o que quiser para a porta de entrada.
+
+**Para trocar o valor**, mude a linha `COUVERT_FIXO` na aba CONFIG da planilha. A página passa a
+mostrar o novo valor assim que alguém a abrir, sem publicar nada. As inscrições já gravadas ficam
+com o valor que tinham — quem já se inscreveu combinou aquele.
 
 ## O endereço que vai para as bandas
 

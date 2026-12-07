@@ -49,6 +49,30 @@
     font-size:13.5px;line-height:1.5}
   .atencao b{color:#ffe9a3}
 
+  /* A ARTE DO COUVERT.
+     Ingresso amarelo com os cantos mordidos, do lado de um texto curto. É
+     desenhado com CSS e não com imagem de propósito: imagem de preço envelhece
+     na primeira vez que o valor muda, e aqui o número vem do sistema. */
+  .couvertFixo{display:flex;gap:14px;align-items:center;flex-wrap:wrap;
+    background:var(--cinza);border:1px solid var(--borda);border-radius:12px;
+    padding:14px;margin-top:6px}
+  .couvertFixo .ingresso{position:relative;flex:none;background:#ffc300;color:#1a1200;
+    border-radius:10px;padding:12px 20px;text-align:center;box-shadow:5px 5px 0 var(--vermelho)}
+  /* As mordidas nos lados, que fazem o retângulo virar ingresso. */
+  .couvertFixo .ingresso::before,
+  .couvertFixo .ingresso::after{content:'';position:absolute;top:50%;width:14px;height:14px;
+    margin-top:-7px;background:var(--cinza);border-radius:50%}
+  .couvertFixo .ingresso::before{left:-7px}
+  .couvertFixo .ingresso::after{right:-7px}
+  .couvertFixo .cifra{font-family:system-ui,-apple-system,Segoe UI,sans-serif;
+    font-weight:800;font-size:38px;line-height:1;letter-spacing:-1px;
+    display:flex;align-items:baseline;justify-content:center;gap:3px}
+  .couvertFixo .cifra span{font-size:17px;font-weight:700}
+  .couvertFixo .selo{font-size:11px;font-weight:700;letter-spacing:3px;margin-top:5px;
+    color:#5a4200}
+  .couvertFixo .dizIngresso{flex:1 1 180px;font-size:13.5px;line-height:1.5;color:#ddd}
+  .couvertFixo .dizIngresso b{display:block;color:#fff;margin-bottom:3px}
+
   /* O link da pasta do Drive onde as artes prontas ficam.
      Aparece em dois tamanhos: discreto no alto da página, para quem voltou aqui
      só para pegar o endereço de novo, e grande na tela de conclusão, que é o
@@ -169,11 +193,23 @@
     <label>@ do Instagram da banda</label>
     <input type="text" id="instagram" required placeholder="@suabanda" maxlength="40">
 
-    <label>Valor do couvert</label>
-    <!-- Sem exemplo dentro do campo: um número cinza ali é lido como valor já
-         preenchido, e o show sairia anunciando um preço que ninguém combinou. -->
-    <input type="text" id="couvert" inputmode="decimal" maxlength="12" required>
-    <div class="dica">Só o valor, em reais — pode escrever 20 ou 20,00.</div>
+    <!-- O COUVERT NÃO É MAIS PERGUNTA. Desde 07/12/2026 o valor é um só, igual
+         para todos os shows, e quem decide é o bar. Aqui ele é mostrado como
+         ingresso, e não como campo cinza com um número dentro: campo parece
+         coisa que se pode trocar, e a banda ficaria tentando. O valor é
+         preenchido pelo sistema na hora de gravar — se alguém mandar outro por
+         fora, ele é ignorado. -->
+    <label>Couvert</label>
+    <div class="couvertFixo">
+      <div class="ingresso">
+        <div class="cifra"><span>R$</span><b id="couvertValor">15</b></div>
+        <div class="selo">COUVERT</div>
+      </div>
+      <div class="dizIngresso">
+        <b>O valor é o mesmo para todos os shows.</b>
+        Você não preenche nada aqui: a arte do seu show já sai com esse valor.
+      </div>
+    </div>
 
     <!-- Show de tributo é informação de divulgação, não detalhe: "tributo ao
          Legião Urbana" diz ao público o que vai ouvir, e quem faz a arte precisa
@@ -305,6 +341,10 @@ document.getElementById('informativo').textContent = __INFORMATIVO__;
 // A pasta do Drive onde as artes prontas ficam. Vem vazia enquanto ninguém a
 // cadastrar no painel, e então a página não fala dela em lugar nenhum.
 var LINK_ARTES = __LINK_ARTES__;
+
+// O valor do couvert, dito pelo sistema. A página só mostra.
+var COUVERT = __COUVERT__;
+document.getElementById('couvertValor').textContent = COUVERT;
 
 if (LINK_ARTES){
   var caixaTopo = document.getElementById('linkArtesTopo');
@@ -612,7 +652,6 @@ function enviarDeVerdade(){
       data: document.getElementById('data').value,
       hora: document.getElementById('hora').value,
       instagram: document.getElementById('instagram').value,
-      couvert: document.getElementById('couvert').value,
       pediuTributo: document.getElementById('querTributo').checked,
       tributo: document.getElementById('querTributo').checked
         ? document.getElementById('tributo').value : '',
@@ -660,7 +699,7 @@ function oQueFoiPreenchido(){
     ['Horário', v('hora')],
     ['Telefone', v('telefone')],
     ['Instagram', v('instagram')],
-    ['Couvert', v('couvert') ? 'R$ ' + v('couvert') : '—']
+    ['Couvert', 'R$ ' + COUVERT + ' (valor fixo do bar)']
   ];
   if (document.getElementById('querTributo').checked){
     itens.push(['Tributo a', v('tributo')]);
