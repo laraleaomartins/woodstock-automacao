@@ -62,7 +62,8 @@ function doPost(e) {
       case 'relatorio':
         // O mesmo relatório do painel, pela API. Serve para conferir o arquivo sem
         // depender do navegador, e para quem quiser automatizar o envio dele.
-        return json({ ok: true, resultado: painelRelatorio(corpo.chave, corpo.periodo, corpo.de, corpo.ate) });
+        return json({ ok: true, resultado: painelRelatorio(corpo.chave, corpo.periodo,
+          corpo.de, corpo.ate, corpo.concluidas) });
       case 'limpar_pastas_mortas':
         // Sem a palavra exata, só CONTA o que apagaria. Ver limparPastasMortas.
         return json({ ok: true, resultado:
@@ -72,6 +73,10 @@ function doPost(e) {
         // ver limparBase, em 10_Painel.gs.
         return json({ ok: true, resultado:
           limparBase(corpo.chave, corpo.confirmacao) });
+      case 'marcar_concluida':
+        // O mesmo sim-ou-não da caixa do painel. `feito` true marca, false desmarca.
+        return json({ ok: true, resultado:
+          painelMarcarConcluida(corpo.chave, corpo.id, corpo.feito) });
       case 'excluir_inscricao':
         // A MESMA exclusão do botão do painel, com as MESMAS duas proteções: a
         // chave e a palavra EXCLUIR escrita por inteiro. Não é um caminho mais
@@ -109,6 +114,7 @@ function doPost(e) {
             recebido: String(p.RecebidoEm), data: String(p.DataShow),
             hora: horaTexto(p.HoraShow), diaSemana: String(p.DiaSemana || ''),
             situacao: p.Situacao, modo: p.Modo,
+            concluida: concluidaSim(p.Concluida),
             couvert: String(r.couvert || ''),
             tributo: String(r.tributo || ''),
             colabs: [].concat(r.colabs || []),

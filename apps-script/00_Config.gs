@@ -15,9 +15,12 @@ var ABA = {
   LOGS: 'LOGS'
 };
 
+// 'Concluida' é a única coluna que NÃO vem da banda: é marca de quem mexe no
+// painel, dizendo que o trabalho daquele show já foi feito. Vazia quer dizer não
+// concluída, e é assim que toda inscrição nasce.
 var COL_PROGRAMACOES = ['ID', 'RecebidoEm', 'Banda', 'Telefone', 'InstagramBanda', 'DataShow',
   'HoraShow', 'DiaSemana', 'PastaId', 'Situacao', 'Modo', 'Artes', 'Legendas', 'Erro', 'Avisos',
-  'RespostaId', 'AtualizadoEm'];
+  'RespostaId', 'AtualizadoEm', 'Concluida'];
 
 var COL_AGENDAMENTOS = ['PostId', 'ProgramacaoId', 'Banda', 'Canal', 'Opcao', 'ArquivoUrl',
   'Legenda', 'QuandoISO', 'Situacao', 'IgMediaId', 'Tentativas', 'Erro', 'AtualizadoEm'];

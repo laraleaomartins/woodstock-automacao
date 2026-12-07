@@ -338,6 +338,28 @@ function linhas(nomeAba) {
   return saida;
 }
 
+/**
+ * Garante que uma coluna existe na planilha, criando-a no fim quando falta.
+ *
+ * A planilha do bar foi criada antes desta coluna existir, e criarAba só escreve
+ * o cabeçalho quando a aba é nova. Sem isto, gravar numa coluna nova não daria
+ * erro: simplesmente não gravaria, e a marca de concluído sumiria em silêncio.
+ *
+ * As linhas antigas ficam com a célula vazia, que é exatamente o que elas são:
+ * não concluídas.
+ */
+function garantirColuna(nomeAba, coluna) {
+  var planilha = aba(nomeAba);
+  var ultima = planilha.getLastColumn();
+  var cab = planilha.getRange(1, 1, 1, ultima).getValues()[0];
+  if (cab.indexOf(coluna) >= 0) return false;
+  planilha.getRange(1, ultima + 1)
+    .setValue(coluna)
+    .setFontWeight('bold').setBackground('#0a0a0a').setFontColor('#ffffff');
+  registrar('INFO', '', 'COLUNA_CRIADA', coluna + ' em ' + nomeAba);
+  return true;
+}
+
 function gravarCampos(nomeAba, numeroLinha, valores) {
   var planilha = aba(nomeAba);
   var cab = planilha.getRange(1, 1, 1, planilha.getLastColumn()).getValues()[0];

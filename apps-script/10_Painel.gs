@@ -52,6 +52,9 @@ function painelCarregar(chave) {
       horaShow: horaTexto(p.HoraShow),
       diaSemana: String(p.DiaSemana),
       situacao: String(p.Situacao),
+      // Marca de quem mexe no painel, não da banda. Célula vazia é "não
+      // concluída", e é assim que toda inscrição nasce.
+      concluida: concluidaSim(p.Concluida),
       modo: String(p.Modo || ''),
       erro: String(p.Erro || ''),
       avisos: String(p.Avisos || ''),
@@ -228,7 +231,7 @@ function periodoDoRelatorio(nome) {
  *
  * Inscrição cancelada não entra: ela não é mais uma banda que vai tocar.
  */
-function painelRelatorio(chave, periodo, deISO, ateISO) {
+function painelRelatorio(chave, periodo, deISO, ateISO, concluidas) {
   exigirChave(chave);
 
   // Além da semana, do mês e do trimestre, um intervalo escolhido à mão. Os
@@ -244,7 +247,9 @@ function painelRelatorio(chave, periodo, deISO, ateISO) {
   var de = faixa.de;
   var ate = faixa.ate;
 
-  var progs = inscricoesDoPeriodo(linhas(ABA.PROGRAMACOES), de, ate);
+  var progs = inscricoesDoPeriodo(linhas(ABA.PROGRAMACOES).filter(function (p) {
+    return passaNoConcluidas(p, concluidas);
+  }), de, ate);
 
   // As fotos de todas as bandas numa passada só, antes de montar as páginas.
   previasDoRelatorio(progs);
@@ -786,7 +791,7 @@ var LIMITE_PARTE_EXPORTACAO = 40 * 1024 * 1024;
  * mesmo critério do relatório em PDF, e valem os dias inteiros: "até 20/11" inclui
  * quem se inscreveu às 23h do dia 20. Em branco, não há limite daquele lado.
  */
-function painelExportarTudo(chave, de, ate) {
+function painelExportarTudo(chave, de, ate, concluidas) {
   exigirChave(chave);
   var inicio = de ? paraData(de) : null;
   var fim = ate ? paraData(ate) : null;
@@ -796,6 +801,7 @@ function painelExportarTudo(chave, de, ate) {
   }
   var progs = linhas(ABA.PROGRAMACOES).filter(function (p) {
     if (String(p.Situacao) === 'CANCELADA') return false;
+    if (!passaNoConcluidas(p, concluidas)) return false;
     var quando = new Date(p.RecebidoEm);
     if (inicio && !(quando >= inicio)) return false;
     if (fim && !(quando <= fim)) return false;
@@ -896,6 +902,47 @@ function painelExportarTudo(chave, de, ate) {
  * Aceita vazio: é assim que se tira o aviso da página, quando a pasta mudar de
  * lugar e ainda não houver endereço novo para pôr.
  */
+/**
+ * O filtro de concluídas, escrito uma vez só para o zip e para o relatório.
+ *
+ * Três respostas: vazio é "todas", 'sim' é só as concluídas e 'nao' é só o que
+ * falta. Qualquer outra coisa é tratada como "todas" de propósito: um filtro
+ * que ninguém entendeu não pode esconder banda de quem está prestando contas.
+ */
+function passaNoConcluidas(p, filtro) {
+  var querem = String(filtro || '').toLowerCase();
+  if (querem !== 'sim' && querem !== 'nao') return true;
+  return concluidaSim(p.Concluida) === (querem === 'sim');
+}
+
+/** A célula aceita SIM, VERDADEIRO, true ou x — qualquer marca conta como sim. */
+function concluidaSim(valor) {
+  var texto = String(valor == null ? '' : valor).trim().toUpperCase();
+  return texto === 'SIM' || texto === 'TRUE' || texto === 'VERDADEIRO' || texto === 'X';
+}
+
+/**
+ * Marca ou desmarca o show como concluído.
+ *
+ * É a única informação do painel que não veio da banda: quem preenche é quem
+ * trabalha, para separar o que já foi feito do que ainda falta. Não muda a
+ * situação da inscrição, não avisa ninguém e não mexe em arquivo — é um sim ou
+ * não ao lado do nome.
+ */
+function painelMarcarConcluida(chave, id, feito) {
+  exigirChave(chave);
+  garantirColuna(ABA.PROGRAMACOES, 'Concluida');
+
+  var prog = acharProgramacao(id);
+  if (!prog) throw new Error('Inscrição não encontrada: ' + id);
+
+  var valor = feito === true || String(feito).toUpperCase() === 'SIM' ? 'SIM' : '';
+  gravarCampos(ABA.PROGRAMACOES, prog._linha, { Concluida: valor, AtualizadoEm: new Date() });
+  registrar('INFO', id, valor ? 'CONCLUIDA' : 'REABERTA',
+    prog.Banda + (valor ? ' marcada como concluída.' : ' voltou para a lista do que falta.'));
+  return valor === 'SIM';
+}
+
 function painelDefinirLinkDasArtes(chave, link) {
   exigirChave(chave);
   var limpo = String(link || '').trim();

@@ -246,14 +246,23 @@ export function criarAmbiente() {
         getContentType: () => 'application/zip'
       }),
       newBlob: (bytes, tipo, nome) => {
-        let n = nome;
-        return {
-          getDataAsString: () => String(bytes),
-          getBytes: () => (typeof bytes === 'string' ? Buffer.from(bytes) : bytes),
-          getContentType: () => tipo,
-          getName: () => n,
-          setName(x) { n = x; return this; }
+        const fazer = (conteudo, tipoAgora, nomeAgora) => {
+          let n = nomeAgora;
+          return {
+            getDataAsString: () => String(conteudo),
+            getBytes: () => (typeof conteudo === 'string' ? Buffer.from(conteudo) : conteudo),
+            getContentType: () => tipoAgora,
+            getName: () => n,
+            setName(x) { n = x; return this; },
+            // O Google converte HTML em PDF aqui dentro. O simulador não tem como
+            // fazer um PDF de verdade, e também não precisa: o que os testes
+            // perguntam é QUE BANDAS entraram no relatório e com que nome ele sai.
+            // Então o "PDF" é o próprio HTML, marcado com o tipo certo — e isso
+            // deixa os testes lerem o conteúdo, o que um PDF de verdade não daria.
+            getAs: (outro) => fazer(conteudo, outro, n)
+          };
         };
+        return fazer(bytes, tipo, nome);
       },
       base64EncodeWebSafe: (b) => Buffer.from(String(b)).toString('base64url'),
       computeDigest: (_a, t) => Buffer.from(String(t)),

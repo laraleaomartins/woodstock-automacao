@@ -18,6 +18,19 @@
   .linha{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
   .banda{font-size:17px;font-weight:700}
   .meta{color:var(--fraco);font-size:13px}
+  /* A CAIXA DE CONCLUÍDO.
+     Fica ao lado do nome da banda, e não entre as ações do fim do cartão: é
+     estado, não ação. Marcada, o cartão inteiro perde um pouco de brilho, para
+     o que ainda falta saltar aos olhos de quem rola a lista. */
+  .feito{display:inline-flex;align-items:center;gap:7px;cursor:pointer;
+    font-size:12px;letter-spacing:.5px;padding:4px 11px 4px 8px;border-radius:999px;
+    border:1px solid var(--borda);background:#000;color:var(--fraco);user-select:none;
+    white-space:nowrap}
+  .feito input{width:15px;height:15px;accent-color:#1d9a62;margin:0;cursor:pointer}
+  .feito.sim{border-color:#1d9a62;color:#7fe3b4;background:#07251a}
+  .cartao.concluido{opacity:.62}
+  .cartao.concluido:hover{opacity:1}
+
   .etq{display:inline-block;font-size:11px;letter-spacing:.5px;padding:3px 9px;border-radius:999px;border:1px solid var(--borda);background:#000}
   .e-AGUARDANDO_APROVACAO{background:#4a3a00;color:#ffd96b;border-color:#7a5c00}
   .e-AGENDADA,.e-PUBLICADO,.e-APROVADA{background:#0d3a1a;color:#6ee89a;border-color:#1a6b33}
@@ -122,6 +135,9 @@
     color:var(--fraco)}
   .escolhaModo select{background:var(--cinza);color:var(--texto);
     border:1px solid var(--borda);border-radius:7px;padding:6px 8px;font-size:13px}
+  .filtros select{background:#000;color:var(--texto);border:1px solid var(--borda);
+    border-radius:8px;padding:7px 9px;font:inherit;font-size:13px}
+  .filtros select:focus{outline:none;border-color:var(--vermelho)}
 
   /* ---------- telas pequenas ----------
      No celular a fileira de botões virava uma coluna de botões estreitos, cada um
@@ -358,7 +374,16 @@
   <div class="grupoFiltro">
     <span class="rotuloFiltro">Banda ou artista</span>
     <input type="search" id="fBanda" placeholder="parte do nome ou do @" oninput="desenharProgramacoes()">
-    <button class="b mini" onclick="limparUm(['fBanda'])" title="limpar este filtro">×</button>
+    <!-- Procurar pelo estado do trabalho é tão comum quanto procurar pelo nome:
+         "o que ainda falta fazer" é a pergunta de quem abre o painel para
+         trabalhar. Fica no mesmo grupo da busca, e o × limpa os dois. -->
+    <select id="fFeitas" onchange="desenharProgramacoes()"
+            aria-label="mostrar concluídos ou o que falta">
+      <option value="">concluídos e não concluídos</option>
+      <option value="nao">só o que falta</option>
+      <option value="sim">só os concluídos</option>
+    </select>
+    <button class="b mini" onclick="limparUm(['fBanda','fFeitas'])" title="limpar este filtro">×</button>
   </div>
   <div class="grupoFiltro">
     <span class="rotuloFiltro">Data da inscrição</span>
@@ -389,12 +414,24 @@
       <input type="date" id="relAte" aria-label="relatório até">
       <button class="b" onclick="baixarRelatorioDoIntervalo(this)">Desse período</button>
     </span>
+    <!-- O filtro vale para os quatro botões acima, e não só para o intervalo:
+         é a mesma pergunta — que bandas entram neste relatório. -->
+    <select id="relFeitas" aria-label="quais shows entram no relatório">
+      <option value="">todos os shows</option>
+      <option value="nao">só o que falta</option>
+      <option value="sim">só os concluídos</option>
+    </select>
   </div>
   <div class="grupoFiltro">
     <span class="rotuloFiltro">Baixar bandas em .zip · inscritas de</span>
     <input type="date" id="fZipDe">
     <span class="ate">até</span>
     <input type="date" id="fZipAte">
+    <select id="zipFeitas" aria-label="quais bandas entram no zip">
+      <option value="">todas as bandas</option>
+      <option value="nao">só o que falta</option>
+      <option value="sim">só as concluídas</option>
+    </select>
     <button class="b" onclick="exportarTudo(this)">Baixar .zip</button>
   </div>
   <div class="grupoFiltro">
@@ -562,6 +599,47 @@ function desenhar(){
   desenharProgramacoes(); desenharAgenda(); desenharHistorico();
 }
 
+// ------------------------------------------------- concluído
+
+/**
+ * Marca ou desmarca um show como concluído.
+ *
+ * A tela muda na hora, antes da resposta do servidor: quem marca dez shows
+ * seguidos não pode esperar o Google entre um e outro. Dando errado, a caixa
+ * volta sozinha ao que era e o recado diz o que houve — melhor do que uma caixa
+ * marcada que não quer dizer nada.
+ */
+function marcarConcluida(id, caixa){
+  var feito = caixa.checked;
+  var bloco = caixa.closest('.feito');
+  var cartao = caixa.closest('.cartao');
+  var pintar = function(valor){
+    if (bloco) bloco.classList.toggle('sim', valor);
+    if (cartao) cartao.classList.toggle('concluido', valor);
+  };
+  pintar(feito);
+  caixa.disabled = true;
+
+  google.script.run
+    .withSuccessHandler(function(){
+      caixa.disabled = false;
+      var alvo = (dados.programacoes || []).filter(function(p){ return p.id === id; })[0];
+      if (alvo) alvo.concluida = feito;   // a lista local acompanha, sem recarregar tudo
+      recado(feito ? 'Marcado como concluído.' : 'Voltou para o que falta.', 3000);
+      // Com a lista filtrada por "só o que falta", marcar um show tem de tirá-lo
+      // dali na hora: deixar o cartão marcado numa lista do que falta é mostrar
+      // uma lista que não é mais verdade.
+      if (document.getElementById('fFeitas').value) desenharProgramacoes();
+    })
+    .withFailureHandler(function(e){
+      caixa.disabled = false;
+      caixa.checked = !feito;
+      pintar(!feito);
+      recado('Não consegui marcar: ' + e.message, 9000);
+    })
+    .painelMarcarConcluida(CHAVE, id, feito);
+}
+
 // ------------------------------------------------- a pasta das artes prontas
 
 function valorDaConfig(nome){
@@ -612,10 +690,13 @@ function salvarLinkDasArtes(botao){
 function programacoesFiltradas(){
   var v = function(id){ return document.getElementById(id).value; };
   var texto = (v('fBanda') || '').trim().toLowerCase();
+  var feitas = v('fFeitas');
   var iDe = v('fInscDe'), iAte = v('fInscAte');
   var sDe = v('fShowDe'), sAte = v('fShowAte');
   return dados.programacoes.filter(function(p){
     if (texto && (p.banda + ' ' + p.instagram).toLowerCase().indexOf(texto) < 0) return false;
+    if (feitas === 'sim' && !p.concluida) return false;
+    if (feitas === 'nao' && p.concluida) return false;
     // A data da inscrição vem com hora junto; comparar só os 10 primeiros
     // caracteres deixa o dia escolhido contar inteiro, em vez de parar à meia-noite.
     var insc = (p.recebidoISO || '').slice(0, 10);
@@ -633,7 +714,11 @@ function limparUm(ids){
 }
 
 function limparFiltros(){
-  ['fBanda','fInscDe','fInscAte','fShowDe','fShowAte'].forEach(function(id){
+  // Os dois filtros de concluído entram aqui também: eles decidem quem entra no
+  // zip e no relatório, e um filtro esquecido ligado esconde banda de quem está
+  // prestando contas.
+  ['fBanda','fFeitas','fInscDe','fInscAte','fShowDe','fShowAte','fZipDe','fZipAte',
+   'relDe','relAte','zipFeitas','relFeitas'].forEach(function(id){
     document.getElementById(id).value = '';
   });
   desenharProgramacoes();
@@ -755,13 +840,19 @@ function desenharProgramacoes(){
         ')">Excluir esta inscrição</button>' +
       '</div>';
 
-    return '<div class="cartao">' +
+    return '<div class="cartao' + (p.concluida ? ' concluido' : '') + '">' +
       '<div class="linha">' +
         '<div class="quem">' +
           '<div class="banda">' + esc(p.banda) + '</div>' +
           '<div class="meta">' + esc(p.dataShow) + ' · ' +
             esc((p.diaSemana || '').toLowerCase()) + ' · ' + esc(p.horaShow) + '</div>' +
         '</div>' +
+        '<label class="feito' + (p.concluida ? ' sim' : '') + '" title="Marque quando o ' +
+          'trabalho deste show já estiver feito">' +
+          '<input type="checkbox"' + (p.concluida ? ' checked' : '') +
+          ' onchange="marcarConcluida(' + aspas(p.id) + ', this)">' +
+          'Concluído' +
+        '</label>' +
         (p.situacao === 'CANCELADA'
           ? '<span class="etq e-CANCELADA">cancelada</span>'
           : '<span class="etq e-inscrita">inscrita em ' + esc(p.recebidoEm || '') + '</span>') +
@@ -1131,7 +1222,8 @@ function exportarTudo(botao){
     recado('A data inicial é depois da final. Confira o período.', 6000);
     return;
   }
-  chamar('painelExportarTudo', [de, ate], function(r){
+  var feitas = document.getElementById('zipFeitas').value;
+  chamar('painelExportarTudo', [de, ate, feitas], function(r){
     var lista = (r && r.partes) || [];
     if (!lista.length){
       recado((de || ate) ? 'Nenhuma banda se inscreveu nesse período.'
@@ -1165,7 +1257,8 @@ function baixarRelatorio(periodo, de, ate, botao){
       recado('Relatório pronto: ' + r.shows + ' shows, ' + r.kb + ' KB.', 8000);
     })
     .withFailureHandler(function(e){ soltar(); recado('Não consegui: ' + e.message, 9000); })
-    .painelRelatorio(CHAVE, periodo, de || '', ate || '');
+    .painelRelatorio(CHAVE, periodo, de || '', ate || '',
+      document.getElementById('relFeitas').value);
 }
 
 function baixarRelatorioDoIntervalo(botao){

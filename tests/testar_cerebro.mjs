@@ -313,6 +313,52 @@ teste('Excluir pela API pede a mesma palavra que o botão do painel', (ctx) => {
   conferir(!ctx.acharProgramacao(r.id), 'e a inscrição saiu da planilha');
 });
 
+teste('Concluído é marca de quem mexe no painel, e filtra o zip e o relatório', (ctx, estado) => {
+  const chave = 'chave-de-teste';
+  const feita = ctx.receberInscricao(inscricaoFalsa({ idEnvio: 'ja-feita', banda: 'Banda Pronta' }));
+  const falta = ctx.receberInscricao(inscricaoFalsa({ idEnvio: 'ainda-falta', banda: 'Banda Pendente' }));
+
+  const estado1 = ctx.painelCarregar(chave).programacoes;
+  conferir(estado1.every((p) => p.concluida === false),
+    'toda inscrição nasce desmarcada');
+
+  conferir(ctx.painelMarcarConcluida(chave, feita.id, true) === true, 'marcar devolve marcada');
+  const depois = ctx.painelCarregar(chave).programacoes;
+  conferir(depois.filter((p) => p.concluida).map((p) => p.id).join() === feita.id,
+    'e só ela fica marcada');
+
+  // A coluna não existia na planilha do bar: tem de nascer sozinha, senão a marca
+  // some em silêncio.
+  const cab = estado.abas['PROGRAMACOES'][0];
+  conferir(cab.indexOf('Concluida') >= 0, 'a coluna Concluida existe na planilha');
+
+  const idsDoZip = (comFiltro) => {
+    const r = ctx.painelExportarTudo(chave, '', '', comFiltro);
+    const zip = Object.values(estado.arquivos).find((f) => f.nome === r.partes[0].nome && !f.lixo);
+    return [...new Set((zip.entradas || []).map((e) => e.nome.split('/')[0]))].sort().join('|');
+  };
+  conferir(idsDoZip('sim') === '@bandadaweb', 'o zip só das concluídas traz uma pasta');
+  conferir(idsDoZip('nao').split('|').length === 1, 'o zip do que falta traz a outra');
+  conferir(idsDoZip('').split('|').length === 2, 'e sem filtro vêm as duas');
+
+  // O relatório conta as mesmas bandas que o zip, com o mesmo filtro.
+  conferir(ctx.painelRelatorio(chave, 'MENSAL', '', '', 'sim').shows === 1,
+    'o relatório só das concluídas conta uma');
+  conferir(ctx.painelRelatorio(chave, 'MENSAL', '', '', 'nao').shows === 1,
+    'o do que falta conta a outra');
+  conferir(ctx.painelRelatorio(chave, 'MENSAL', '', '', '').shows === 2,
+    'e sem filtro conta as duas');
+
+  // Desmarcar devolve a banda para a lista do que falta.
+  ctx.painelMarcarConcluida(chave, feita.id, false);
+  conferir(ctx.painelRelatorio(chave, 'MENSAL', '', '', 'nao').shows === 2,
+    'desmarcando, ela volta para o que falta');
+
+  let semChave = '';
+  try { ctx.painelMarcarConcluida('errada', falta.id, true); } catch (e) { semChave = e.message; }
+  conferir(semChave !== '', 'sem a chave do painel, ninguém marca nada');
+});
+
 teste('A colaboração guarda UM perfil, sem arroba repetida', (ctx) => {
   // Eram três porque o Instagram aceita três coautores e o sistema mandava o convite
   // sozinho. Hoje quem convida é o bar, à mão, e o formulário pede um só: três campos
@@ -633,7 +679,7 @@ teste('O relatório separa as bandas pela data de INSCRIÇÃO, não pela do show
   conferir(!doPeriodo.includes('Cancelada'), 'inscrição cancelada não entra');
 
   const fonte = FONTE('10_Painel.gs');
-  conferir(fonte.includes('var progs = inscricoesDoPeriodo(linhas(ABA.PROGRAMACOES), de, ate);'),
+  conferir(/var progs = inscricoesDoPeriodo\(linhas\(ABA\.PROGRAMACOES\)[\s\S]{0,160}de, ate\)/.test(fonte),
     'e é esse o recorte que o relatório usa');
 });
 

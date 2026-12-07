@@ -138,6 +138,19 @@ PNG transparente e sumiria no escuro. Cada arquivo tem o seu **Baixar**.
 - **Corrigir data ou hora**
 - **Cancelar** ou **Excluir esta inscrição** — ver [Apagar](#apagar-dados) abaixo.
 
+### Concluído
+
+Cada banda tem uma caixa **Concluído** ao lado do nome. Quem marca é quem mexe no painel, quando o
+trabalho daquele show já estiver feito — a banda não vê isso e não é avisada. Toda inscrição nasce
+desmarcada, e marcar não muda mais nada: não cancela, não apaga e não mexe em arquivo.
+
+O cartão marcado fica mais apagado na lista, para o que ainda falta saltar aos olhos de quem rola.
+
+**O mesmo sim-ou-não filtra três coisas:** a lista na tela, o `.zip` e o relatório em PDF. Em cada
+um há uma caixinha com três respostas — todos, só o que falta, só os concluídos. "Limpar tudo"
+zera também essas três, porque um filtro esquecido ligado esconde banda de quem está prestando
+contas.
+
 ### Os filtros
 
 Independentes, e podem ser usados sozinhos ou juntos: **banda ou artista**, **data da inscrição**
