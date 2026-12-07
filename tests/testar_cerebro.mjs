@@ -296,6 +296,23 @@ teste('O couvert é um valor só, dito pelo bar — a banda não escolhe', (ctx)
   conferir(!/id="couvert"/.test(pagina), 'e não tem mais campo de couvert para preencher');
 });
 
+teste('Excluir pela API pede a mesma palavra que o botão do painel', (ctx) => {
+  // A exclusão ganhou uma porta na API em 07/12/2026, porque a janelinha que pede
+  // a palavra não aparece em navegador automatizado. Não pode ser um caminho mais
+  // fácil de apagar: é o mesmo caminho, por outra porta, e este teste é o que
+  // impede alguém de "simplificar" a porta nova um dia.
+  const r = ctx.receberInscricao(inscricaoFalsa({ idEnvio: 'para-apagar' }));
+  const chamar = (chave, confirmacao) => JSON.parse(ctx.doPost({ postData: { contents:
+    JSON.stringify({ acao: 'excluir_inscricao', chave: chave, id: r.id, confirmacao: confirmacao }) } })._texto);
+
+  conferir(chamar('errada', 'EXCLUIR').ok === false, 'sem a chave, não apaga');
+  conferir(chamar('chave-de-teste', 'talvez').ok === false, 'com a chave mas sem a palavra, não apaga');
+  conferir(!!ctx.acharProgramacao(r.id), 'e a inscrição continua lá depois das duas tentativas');
+
+  conferir(chamar('chave-de-teste', 'EXCLUIR').ok === true, 'com a chave e a palavra, apaga');
+  conferir(!ctx.acharProgramacao(r.id), 'e a inscrição saiu da planilha');
+});
+
 teste('A colaboração guarda UM perfil, sem arroba repetida', (ctx) => {
   // Eram três porque o Instagram aceita três coautores e o sistema mandava o convite
   // sozinho. Hoje quem convida é o bar, à mão, e o formulário pede um só: três campos

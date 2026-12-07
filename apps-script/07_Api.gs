@@ -72,6 +72,16 @@ function doPost(e) {
         // ver limparBase, em 10_Painel.gs.
         return json({ ok: true, resultado:
           limparBase(corpo.chave, corpo.confirmacao) });
+      case 'excluir_inscricao':
+        // A MESMA exclusão do botão do painel, com as MESMAS duas proteções: a
+        // chave e a palavra EXCLUIR escrita por inteiro. Não é um caminho mais
+        // fácil de apagar — é o mesmo caminho, por outra porta.
+        //
+        // Existe porque a janelinha que pede a palavra não aparece em navegador
+        // automatizado, e tirar uma inscrição de teste passou a depender de
+        // alguém estar na frente da tela para dar um clique.
+        return json({ ok: true, resultado:
+          painelExcluirInscricao(corpo.chave, corpo.id, corpo.confirmacao) });
       case 'cancelar_programacao':
         // Cancela a programação inteira. Existe para limpar inscrição de teste sem
         // precisar abrir o painel.
